@@ -1,0 +1,33 @@
+import 'dotenv/config';
+import { createApp } from './app.js';
+import { AuthService } from './auth/application/AuthService.js';
+import { BcryptPasswordHasher } from './auth/infrastructure/BcryptPasswordHasher.js';
+import { JwtConfig } from './auth/infrastructure/JwtConfig.js';
+import { JwtTokenProvider } from './auth/infrastructure/JwtTokenProvider.js';
+import { createLogger } from './common/infrastructure/logger.js';
+import { createPrismaClient } from './common/infrastructure/prisma.js';
+import { MemberService } from './member/application/MemberService.js';
+import { PrismaMemberRepository } from './member/infrastructure/PrismaMemberRepository.js';
+
+const logger = createLogger();
+const rawPort = process.env['PORT'] ?? '3000';
+const port = Number.parseInt(rawPort, 10);
+
+if (Number.isNaN(port) || port <= 0) {
+  throw new Error(`Invalid PORT environment variable: ${rawPort}`);
+}
+
+const prisma = createPrismaClient();
+const memberRepository = new PrismaMemberRepository(prisma);
+const passwordHasher = new BcryptPasswordHasher();
+const jwtConfig = JwtConfig.fromEnv();
+const tokenProvider = new JwtTokenProvider(jwtConfig);
+
+const memberService = new MemberService(memberRepository, passwordHasher);
+const authService = new AuthService(memberRepository, passwordHasher, tokenProvider);
+
+const app = createApp({ logger, memberService, authService, tokenProvider });
+
+app.listen(port, () => {
+  logger.info({ port }, 'blog-system-node server started');
+});

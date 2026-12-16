@@ -1,0 +1,17 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model MemberRecord {
+  id           Int    @id @default(autoincrement())
+  email        String @unique(map: "uk_members_email") @db.VarChar(254)
+  passwordHash String @map("password_hash") @db.VarChar(255)
+  nickname     String @unique(map: "uk_members_nickname") @db.VarChar(20)
+
+  @@map("members")
+}

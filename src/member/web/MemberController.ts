@@ -1,0 +1,34 @@
+import { type Request, type Response } from 'express';
+import { AuthErrorCode } from '../../auth/domain/AuthErrorCode.js';
+import { AuthException } from '../../auth/domain/AuthException.js';
+import { type AuthenticatedRequest } from '../../auth/web/authenticateJwt.js';
+import { type MemberService } from '../application/MemberService.js';
+import { toMemberResponse } from './MemberResponse.js';
+import { registerMemberRequestSchema } from './memberSchemas.js';
+
+export class MemberController {
+  private readonly memberService: MemberService;
+
+  public constructor(memberService: MemberService) {
+    this.memberService = memberService;
+  }
+
+  public register = async (req: Request, res: Response): Promise<void> => {
+    const request = registerMemberRequestSchema.parse(req.body);
+    const result = await this.memberService.register(
+      request.email,
+      request.rawPassword,
+      request.nickname,
+    );
+    res.status(201).json(toMemberResponse(result));
+  };
+
+  public getMe = async (req: Request, res: Response): Promise<void> => {
+    const memberId = (req as AuthenticatedRequest).authenticatedMemberId;
+    if (memberId === undefined) {
+      throw new AuthException(AuthErrorCode.AUTHENTICATION_REQUIRED);
+    }
+    const result = await this.memberService.findById(memberId);
+    res.status(200).json(toMemberResponse(result));
+  };
+}

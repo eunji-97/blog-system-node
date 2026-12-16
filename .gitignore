@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+coverage/
+reports/
+.stryker-tmp/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Prisma generated client (if custom output)
+src/generated/
+
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
+*.log
+npm-debug.log*

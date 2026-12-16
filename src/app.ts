@@ -1,0 +1,47 @@
+import express, { type Express, type Request, type Response } from 'express';
+import { type AuthService } from './auth/application/AuthService.js';
+import { type TokenProvider } from './auth/domain/TokenProvider.js';
+import { AuthController } from './auth/web/AuthController.js';
+import { createAuthenticateJwtMiddleware } from './auth/web/authenticateJwt.js';
+import { createAuthRouter } from './auth/web/authRouter.js';
+import { createErrorHandler, type ErrorLogger } from './common/web/errorHandler.js';
+import { type MemberService } from './member/application/MemberService.js';
+import { MemberController } from './member/web/MemberController.js';
+import { createMemberRouter } from './member/web/memberRouter.js';
+
+export interface CreateAppOptions {
+  readonly logger?: ErrorLogger;
+  readonly memberService?: MemberService;
+  readonly authService?: AuthService;
+  readonly tokenProvider?: TokenProvider;
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.use(express.json());
+
+  app.get('/health', (_req: Request, res: Response) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
+  const authenticateJwt =
+    options.tokenProvider !== undefined
+      ? createAuthenticateJwtMiddleware(options.tokenProvider)
+      : undefined;
+
+  if (options.memberService !== undefined) {
+    const memberController = new MemberController(options.memberService);
+    app.use('/api/v1/members', createMemberRouter(memberController, authenticateJwt));
+  }
+
+  if (options.authService !== undefined) {
+    const authController = new AuthController(options.authService);
+    app.use('/api/v1/auth', createAuthRouter(authController));
+  }
+
+  app.use(createErrorHandler(options.logger));
+
+  return app;
+}

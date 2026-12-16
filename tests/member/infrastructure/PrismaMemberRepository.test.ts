@@ -1,0 +1,116 @@
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { describe, expect, it, vi } from 'vitest';
+import { Email } from '../../../src/member/domain/Email.js';
+import { Member } from '../../../src/member/domain/Member.js';
+import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
+import { Nickname } from '../../../src/member/domain/Nickname.js';
+import { PasswordHash } from '../../../src/member/domain/PasswordHash.js';
+import { PrismaMemberRepository } from '../../../src/member/infrastructure/PrismaMemberRepository.js';
+
+function createMockPrisma() {
+  const memberRecord = {
+    create: vi.fn(),
+    count: vi.fn(),
+    findUnique: vi.fn(),
+  };
+  return {
+    prisma: { memberRecord } as unknown as PrismaClient,
+    memberRecord,
+  };
+}
+
+describe('PrismaMemberRepository (unit)', () => {
+  it('저장 및 조회 결과를 도메인 Member 엔티티로 변환한다', async () => {
+    const { prisma, memberRecord } = createMockPrisma();
+    const record = {
+      id: 7,
+      email: 'member@example.com',
+      passwordHash: '$2b$10$hashed',
+      nickname: '프리즈마1',
+    };
+    memberRecord.create.mockResolvedValue(record);
+    memberRecord.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    memberRecord.findUnique.mockResolvedValueOnce(record).mockResolvedValueOnce(null);
+
+    const repository = new PrismaMemberRepository(prisma);
+    const saved = await repository.save(
+      Member.register(
+        Email.create('Member@Example.com'),
+        PasswordHash.create('$2b$10$hashed'),
+        Nickname.create('프리즈마1'),
+      ),
+    );
+
+    expect(saved.id).toBe(7);
+    expect(saved.email.value).toBe('member@example.com');
+    expect(await repository.existsByEmail(Email.create('member@example.com'))).toBe(true);
+    expect(await repository.existsByNickname(Nickname.create('없는닉'))).toBe(false);
+    expect((await repository.findByEmail(Email.create('member@example.com')))?.id).toBe(7);
+    expect(await repository.findById(999)).toBeNull();
+  });
+
+  it('Prisma P2002 이메일 중복 오류를 DUPLICATE_EMAIL 도메인 예외로 변환한다', async () => {
+    const { prisma, memberRecord } = createMockPrisma();
+    memberRecord.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '6.19.3',
+        meta: { target: 'uk_members_email' },
+      }),
+    );
+
+    const repository = new PrismaMemberRepository(prisma);
+    await expect(
+      repository.save(
+        Member.register(
+          Email.create('dup@example.com'),
+          PasswordHash.create('$2b$10$hashed'),
+          Nickname.create('프리즈마1'),
+        ),
+      ),
+    ).rejects.toMatchObject({
+      errorCode: MemberErrorCode.DUPLICATE_EMAIL,
+    });
+  });
+
+  it('Prisma P2002 닉네임 중복 오류(배열 target 포함)를 DUPLICATE_NICKNAME 도메인 예외로 변환한다', async () => {
+    const { prisma, memberRecord } = createMockPrisma();
+    memberRecord.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '6.19.3',
+        meta: { target: ['nickname'] },
+      }),
+    );
+
+    const repository = new PrismaMemberRepository(prisma);
+    await expect(
+      repository.save(
+        Member.register(
+          Email.create('unique@example.com'),
+          PasswordHash.create('$2b$10$hashed'),
+          Nickname.create('중복닉네임'),
+        ),
+      ),
+    ).rejects.toMatchObject({
+      errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
+    });
+  });
+
+  it('알 수 없는 Prisma 오류는 그대로 전파한다', async () => {
+    const { prisma, memberRecord } = createMockPrisma();
+    const unexpected = new Error('connection lost');
+    memberRecord.create.mockRejectedValue(unexpected);
+
+    const repository = new PrismaMemberRepository(prisma);
+    await expect(
+      repository.save(
+        Member.register(
+          Email.create('err@example.com'),
+          PasswordHash.create('$2b$10$hashed'),
+          Nickname.create('오류회원'),
+        ),
+      ),
+    ).rejects.toThrow('connection lost');
+  });
+});

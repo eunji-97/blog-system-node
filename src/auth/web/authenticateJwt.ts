@@ -1,0 +1,27 @@
+import { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
+import { AuthErrorCode } from '../domain/AuthErrorCode.js';
+import { AuthException } from '../domain/AuthException.js';
+import { type TokenProvider } from '../domain/TokenProvider.js';
+
+const BEARER_PREFIX = 'Bearer ';
+
+export interface AuthenticatedRequest extends Request {
+  authenticatedMemberId?: number;
+}
+
+export function createAuthenticateJwtMiddleware(tokenProvider: TokenProvider): RequestHandler {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const authorizationHeader = req.header('authorization');
+    if (authorizationHeader === undefined) {
+      throw new AuthException(AuthErrorCode.AUTHENTICATION_REQUIRED);
+    }
+    if (!authorizationHeader.startsWith(BEARER_PREFIX)) {
+      throw new AuthException(AuthErrorCode.INVALID_TOKEN);
+    }
+
+    const accessToken = authorizationHeader.slice(BEARER_PREFIX.length);
+    const memberId = tokenProvider.extractMemberId(accessToken);
+    (req as AuthenticatedRequest).authenticatedMemberId = memberId;
+    next();
+  };
+}

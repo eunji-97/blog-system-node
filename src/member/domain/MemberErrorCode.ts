@@ -1,0 +1,37 @@
+import { ErrorCategory } from '../../common/exception/ErrorCategory.js';
+
+export const MemberErrorCode = {
+  INVALID_EMAIL: 'INVALID_EMAIL',
+  INVALID_RAW_PASSWORD: 'INVALID_RAW_PASSWORD',
+  INVALID_PASSWORD_HASH: 'INVALID_PASSWORD_HASH',
+  INVALID_NICKNAME: 'INVALID_NICKNAME',
+  INVALID_MEMBER_ID: 'INVALID_MEMBER_ID',
+  DUPLICATE_EMAIL: 'DUPLICATE_EMAIL',
+  DUPLICATE_NICKNAME: 'DUPLICATE_NICKNAME',
+  MEMBER_NOT_FOUND: 'MEMBER_NOT_FOUND',
+} as const;
+
+export type MemberErrorCode = (typeof MemberErrorCode)[keyof typeof MemberErrorCode];
+
+export const MEMBER_ERROR_CATEGORIES: Readonly<Record<MemberErrorCode, ErrorCategory>> = {
+  [MemberErrorCode.INVALID_EMAIL]: ErrorCategory.INVALID_INPUT,
+  [MemberErrorCode.INVALID_RAW_PASSWORD]: ErrorCategory.INVALID_INPUT,
+  [MemberErrorCode.INVALID_PASSWORD_HASH]: ErrorCategory.INVALID_INPUT,
+  [MemberErrorCode.INVALID_NICKNAME]: ErrorCategory.INVALID_INPUT,
+  [MemberErrorCode.INVALID_MEMBER_ID]: ErrorCategory.INVALID_INPUT,
+  [MemberErrorCode.DUPLICATE_EMAIL]: ErrorCategory.CONFLICT,
+  [MemberErrorCode.DUPLICATE_NICKNAME]: ErrorCategory.CONFLICT,
+  [MemberErrorCode.MEMBER_NOT_FOUND]: ErrorCategory.NOT_FOUND,
+};
+
+export const MEMBER_ERROR_DEFAULT_MESSAGES: Readonly<Record<MemberErrorCode, string>> = {
+  [MemberErrorCode.INVALID_EMAIL]: '이메일 형식이 올바르지 않습니다.',
+  [MemberErrorCode.INVALID_RAW_PASSWORD]:
+    '원문 비밀번호는 영문 대문자, 영문 소문자, 숫자, 특수문자를 각각 최소 1자 이상 포함해야 합니다.',
+  [MemberErrorCode.INVALID_PASSWORD_HASH]: '비밀번호 해시는 비어 있을 수 없습니다.',
+  [MemberErrorCode.INVALID_NICKNAME]: '닉네임은 완성형 한글과 숫자만 포함해야 합니다.',
+  [MemberErrorCode.INVALID_MEMBER_ID]: '회원 식별자는 1 이상의 정수이어야 합니다.',
+  [MemberErrorCode.DUPLICATE_EMAIL]: '이미 등록된 이메일입니다.',
+  [MemberErrorCode.DUPLICATE_NICKNAME]: '이미 등록된 닉네임입니다.',
+  [MemberErrorCode.MEMBER_NOT_FOUND]: '회원을 찾을 수 없습니다.',
+};

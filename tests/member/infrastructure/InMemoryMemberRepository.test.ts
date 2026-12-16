@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { Email } from '../../../src/member/domain/Email.js';
+import { Member } from '../../../src/member/domain/Member.js';
+import { MemberDomainException } from '../../../src/member/domain/MemberDomainException.js';
+import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
+import { Nickname } from '../../../src/member/domain/Nickname.js';
+import { PasswordHash } from '../../../src/member/domain/PasswordHash.js';
+import { InMemoryMemberRepository } from '../../../src/member/infrastructure/InMemoryMemberRepository.js';
+
+describe('InMemoryMemberRepository', () => {
+  let repository: InMemoryMemberRepository;
+
+  beforeEach(() => {
+    repository = new InMemoryMemberRepository();
+  });
+
+  it('회원을 저장하고 자동 증가 id 및 정규화된 이메일·닉네임으로 조회한다', async () => {
+    const member = Member.register(
+      Email.create('  First@Example.COM '),
+      PasswordHash.create('$2b$10$hashvalue1'),
+      Nickname.create('첫회원1'),
+    );
+
+    const saved = await repository.save(member);
+
+    expect(saved.id).toBe(1);
+    expect(await repository.existsByEmail(Email.create('first@example.com'))).toBe(true);
+    expect(await repository.existsByNickname(Nickname.create('첫회원1'))).toBe(true);
+    expect(await repository.existsByEmail(Email.create('absent@example.com'))).toBe(false);
+    expect(await repository.existsByNickname(Nickname.create('없는닉네임'))).toBe(false);
+
+    const foundByEmail = await repository.findByEmail(Email.create('FIRST@EXAMPLE.COM'));
+    expect(foundByEmail?.id).toBe(1);
+    expect(foundByEmail?.nickname.value).toBe('첫회원1');
+
+    const foundById = await repository.findById(1);
+    expect(foundById?.email.value).toBe('first@example.com');
+    expect(await repository.findByEmail(Email.create('absent@example.com'))).toBeNull();
+    expect(await repository.findById(999)).toBeNull();
+  });
+
+  it('동일한 이메일로 중복 저장 시 DUPLICATE_EMAIL 예외를 발생시킨다', async () => {
+    await repository.save(
+      Member.register(
+        Email.create('dup@example.com'),
+        PasswordHash.create('$2b$10$hashvalue1'),
+        Nickname.create('회원하나'),
+      ),
+    );
+
+    await expect(
+      repository.save(
+        Member.register(
+          Email.create('  DUP@EXAMPLE.COM '),
+          PasswordHash.create('$2b$10$hashvalue2'),
+          Nickname.create('회원둘'),
+        ),
+      ),
+    ).rejects.toMatchObject({
+      name: 'MemberDomainException',
+      errorCode: MemberErrorCode.DUPLICATE_EMAIL,
+      message: '이미 등록된 이메일입니다.',
+    });
+  });
+
+  it('동일한 닉네임으로 중복 저장 시 DUPLICATE_NICKNAME 예외를 발생시킨다', async () => {
+    await repository.save(
+      Member.register(
+        Email.create('one@example.com'),
+        PasswordHash.create('$2b$10$hashvalue1'),
+        Nickname.create('중복닉네임'),
+      ),
+    );
+
+    let caught: unknown;
+    try {
+      await repository.save(
+        Member.register(
+          Email.create('two@example.com'),
+          PasswordHash.create('$2b$10$hashvalue2'),
+          Nickname.create('중복닉네임'),
+        ),
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(MemberDomainException);
+    const domainError = caught as MemberDomainException;
+    expect(domainError.errorCode).toBe(MemberErrorCode.DUPLICATE_NICKNAME);
+    expect(domainError.message).toBe('이미 등록된 닉네임입니다.');
+  });
+
+  it('clear 호출 시 저장소와 시퀀스를 초기화한다', async () => {
+    await repository.save(
+      Member.register(
+        Email.create('clear@example.com'),
+        PasswordHash.create('$2b$10$hashvalue1'),
+        Nickname.create('초기화1'),
+      ),
+    );
+
+    repository.clear();
+
+    const saved = await repository.save(
+      Member.register(
+        Email.create('clear@example.com'),
+        PasswordHash.create('$2b$10$hashvalue2'),
+        Nickname.create('초기화1'),
+      ),
+    );
+    expect(saved.id).toBe(1);
+  });
+});
