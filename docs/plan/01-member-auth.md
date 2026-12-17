@@ -146,11 +146,11 @@
 
 - **연관 인수 조건**: `AC1`–`AC21` 전체
 - **체크리스트**:
-  - [ ] 회원 가입 → 로그인 → 발급된 액세스 토큰으로 내 정보 조회까지 이어지는 E2E 통합 테스트를 작성한다.
-  - [ ] 전체 흐름의 모든 응답에서 `Set-Cookie` 헤더가 생성되지 않음을 검증한다 (`AC20`).
-  - [ ] Docker MySQL `8.4` 환경에서 마이그레이션 적용과 `npm run test:db` 실행을 검증한다.
-  - [ ] `docs/domain/01-member.md`, `docs/spec/01-member-auth.md`, `docs/adr/0001`–`0005`, `docs/plan/01-member-auth.md`와 구현 코드 간 불일치가 없는지 대조한다.
-  - [ ] 기능 단위 구현 완료 후 PR 또는 머지 전 `/explain-diff` 스킬로 학습용 HTML 문서 생성을 권장한다 (**SHOULD**).
+  - [x] 회원 가입 → 로그인 → 발급된 액세스 토큰으로 내 정보 조회까지 이어지는 E2E 통합 테스트를 작성한다.
+  - [x] 전체 흐름의 모든 응답에서 `Set-Cookie` 헤더가 생성되지 않음을 검증한다 (`AC20`).
+  - [x] Docker MySQL `8.4` 환경에서 마이그레이션 적용과 `npm run test:db` 실행을 검증한다.
+  - [x] `docs/domain/01-member.md`, `docs/spec/01-member-auth.md`, `docs/adr/0001`–`0005`, `docs/plan/01-member-auth.md`와 구현 코드 간 불일치가 없는지 대조한다.
+  - [x] 기능 단위 구현 완료 후 PR 또는 머지 전 `/explain-diff` 스킬로 학습용 HTML 문서 생성을 권장한다 (**SHOULD**).
 - **단계 검증 항목**:
   - E2E 통합 테스트를 포함한 전체 `npm run check`와 `npm run mutate` 명령이 오류 0건으로 통과해야 합니다 (**MUST**).
   - Prettier 포맷, ESLint 경고 0건, TypeScript 오류 0건, dependency-cruiser 위반 0건, Stryker 변이 테스트 리포트를 확인해야 합니다 (**MUST**).

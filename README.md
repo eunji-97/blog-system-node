@@ -7,9 +7,9 @@
 ## 기술 스택
 
 - **Language / Runtime**: Node.js 24 LTS, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)
-- **Web Framework**: Express `5.x`, Zod (요청 경계 검증), Pino (구조화 로거)
-- **Auth**: Stateless JWT (`jsonwebtoken`, `HS256` 고정), `bcryptjs` (`PasswordHasher`)
-- **ORM / Database**: Prisma `6.x`, Docker MySQL `8.4` (`127.0.0.1:3309`, `utf8mb4`)
+- **Web Framework**: Express `5.x`, Zod v4 (요청 경계 검증), Pino (민감정보 자동 마스킹 구조화 로거)
+- **Auth**: Stateless JWT (`jsonwebtoken`, `HS256` 고정, 기본 1,800초), `bcryptjs` (`PasswordHasher`)
+- **ORM / Database**: Prisma `6.19.3`, Docker MySQL `8.4` (`127.0.0.1:3309`, `utf8mb4`)
 
 ---
 
@@ -21,8 +21,24 @@
 | **ESLint**             | `typescript-eslint` strict, `no-console`, 복잡도 검사 (`--max-warnings 0`) | `npm run lint`                            |
 | **TypeScript (`tsc`)** | 정적 타입 및 널 안전성 검사                                                | `npm run typecheck`                       |
 | **dependency-cruiser** | 계층 경계, `domain` 순수성, 순환 의존 금지 자동 검증                       | `npm run arch`                            |
-| **Vitest + Supertest** | 단위 테스트, API 통합 테스트, MySQL 저장소 통합 테스트                     | `npm run test` / `npm run test:db`        |
+| **Vitest + Supertest** | 단위 테스트, API·E2E 통합 테스트, MySQL 저장소 통합 테스트                 | `npm run test` / `npm run test:db`        |
 | **Stryker Mutator**    | 도메인·서비스 로직 변이 테스트                                             | `npm run mutate`                          |
+
+---
+
+## 구현 진행 현황
+
+### 1차 MVP: 회원 · 기본 인증 (`AC1`–`AC21`)
+
+- [x] Phase 0: 저장소·문서 체계 및 Express 5·TypeScript·Prisma·6종 품질 하네스 구축
+- [x] Phase 1: 회원 도메인 값 객체(`Email`, `RawPassword`, `PasswordHash`, `Nickname`)
+- [x] Phase 2: `Member` 순수 도메인 엔티티, `MemberRepository` 포트, Prisma `members` 스키마 및 `PrismaMemberRepository`·`InMemoryMemberRepository`
+- [x] Phase 3: 공통 예외 체계(`ErrorCategory`, `BusinessException`) 및 Express 전역 오류 미들웨어(`errorHandler`)
+- [x] Phase 4: `JwtConfig`, `JwtTokenProvider`(`HS256`), `BcryptPasswordHasher`, `authenticateJwt` 미들웨어
+- [x] Phase 5: 회원 가입 유스케이스 및 API (`POST /api/v1/members`)
+- [x] Phase 6: 회원 로그인 유스케이스 및 API (`POST /api/v1/auth/login`)
+- [x] Phase 7: 내 정보 조회 유스케이스 및 API (`GET /api/v1/members/me`)
+- [x] Phase 8: 전체 인증 흐름 E2E 통합 검증 및 Docker MySQL `8.4` 마이그레이션·DB 통합 테스트 검증
 
 ---
 
@@ -42,12 +58,16 @@
 # 1. 환경 변수 준비 (.env는 Git 추적 제외)
 cp .env.example .env
 
-# 2. Docker MySQL 8.4 기동 (127.0.0.1:3309)
+# 2. Docker MySQL 8.4 기동 (127.0.0.1:3309) 및 마이그레이션 적용
 docker compose up -d
+npx prisma migrate deploy
 
 # 3. 전체 품질 하네스 검증 (Prettier + ESLint + tsc + dependency-cruiser + Vitest)
 npm run check
 
-# 4. 변이 테스트 (Stryker)
+# 4. 실제 MySQL 8.4 저장소 통합 테스트
+npm run test:db
+
+# 5. 변이 테스트 (Stryker)
 npm run mutate
 ```
