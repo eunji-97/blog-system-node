@@ -4,6 +4,8 @@ export interface LoginResponse {
   readonly accessToken: string;
   readonly tokenType: 'Bearer';
   readonly expiresInSeconds: number;
+  readonly refreshToken: string;
+  readonly refreshTokenExpiresInSeconds: number;
 }
 
 export function toLoginResponse(result: LoginResult): LoginResponse {
@@ -11,5 +13,7 @@ export function toLoginResponse(result: LoginResult): LoginResponse {
     accessToken: result.accessToken,
     tokenType: result.tokenType,
     expiresInSeconds: result.expiresInSeconds,
+    refreshToken: result.refreshToken,
+    refreshTokenExpiresInSeconds: result.refreshTokenExpiresInSeconds,
   };
 }

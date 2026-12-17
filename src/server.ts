@@ -2,8 +2,11 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 import { AuthService } from './auth/application/AuthService.js';
 import { BcryptPasswordHasher } from './auth/infrastructure/BcryptPasswordHasher.js';
+import { CryptoRefreshTokenGenerator } from './auth/infrastructure/CryptoRefreshTokenGenerator.js';
 import { JwtConfig } from './auth/infrastructure/JwtConfig.js';
 import { JwtTokenProvider } from './auth/infrastructure/JwtTokenProvider.js';
+import { PrismaRefreshTokenRepository } from './auth/infrastructure/PrismaRefreshTokenRepository.js';
+import { Sha256RefreshTokenHasher } from './auth/infrastructure/Sha256RefreshTokenHasher.js';
 import { createLogger } from './common/infrastructure/logger.js';
 import { createPrismaClient } from './common/infrastructure/prisma.js';
 import { MemberService } from './member/application/MemberService.js';
@@ -19,12 +22,23 @@ if (Number.isNaN(port) || port <= 0) {
 
 const prisma = createPrismaClient();
 const memberRepository = new PrismaMemberRepository(prisma);
+const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
 const passwordHasher = new BcryptPasswordHasher();
 const jwtConfig = JwtConfig.fromEnv();
 const tokenProvider = new JwtTokenProvider(jwtConfig);
+const refreshTokenGenerator = new CryptoRefreshTokenGenerator();
+const refreshTokenHasher = new Sha256RefreshTokenHasher();
 
 const memberService = new MemberService(memberRepository, passwordHasher);
-const authService = new AuthService(memberRepository, passwordHasher, tokenProvider);
+const authService = new AuthService({
+  memberRepository,
+  passwordHasher,
+  tokenProvider,
+  refreshTokenRepository,
+  refreshTokenGenerator,
+  refreshTokenHasher,
+  refreshTokenExpirationSeconds: jwtConfig.refreshTokenExpirationSeconds,
+});
 
 const app = createApp({ logger, memberService, authService, tokenProvider });
 

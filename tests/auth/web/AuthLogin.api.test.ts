@@ -4,8 +4,11 @@ import { createApp } from '../../../src/app.js';
 import { AuthService } from '../../../src/auth/application/AuthService.js';
 import { AuthErrorCode } from '../../../src/auth/domain/AuthErrorCode.js';
 import { BcryptPasswordHasher } from '../../../src/auth/infrastructure/BcryptPasswordHasher.js';
+import { CryptoRefreshTokenGenerator } from '../../../src/auth/infrastructure/CryptoRefreshTokenGenerator.js';
+import { InMemoryRefreshTokenRepository } from '../../../src/auth/infrastructure/InMemoryRefreshTokenRepository.js';
 import { JwtConfig } from '../../../src/auth/infrastructure/JwtConfig.js';
 import { JwtTokenProvider } from '../../../src/auth/infrastructure/JwtTokenProvider.js';
+import { Sha256RefreshTokenHasher } from '../../../src/auth/infrastructure/Sha256RefreshTokenHasher.js';
 import { MemberService } from '../../../src/member/application/MemberService.js';
 import { InMemoryMemberRepository } from '../../../src/member/infrastructure/InMemoryMemberRepository.js';
 
@@ -25,7 +28,15 @@ describe('POST /api/v1/auth/login (회원 로그인 API)', () => {
   });
 
   function buildApp() {
-    const authService = new AuthService(memberRepository, passwordHasher, tokenProvider);
+    const authService = new AuthService({
+      memberRepository,
+      passwordHasher,
+      tokenProvider,
+      refreshTokenRepository: new InMemoryRefreshTokenRepository(),
+      refreshTokenGenerator: new CryptoRefreshTokenGenerator(),
+      refreshTokenHasher: new Sha256RefreshTokenHasher(),
+      refreshTokenExpirationSeconds: JwtConfig.DEFAULT_REFRESH_TOKEN_EXPIRATION_SECONDS,
+    });
     return createApp({ authService });
   }
 
@@ -41,6 +52,8 @@ describe('POST /api/v1/auth/login (회원 로그인 API)', () => {
     expect(response.body.tokenType).toBe('Bearer');
     expect(response.body.expiresInSeconds).toBe(1800);
     expect(typeof response.body.accessToken).toBe('string');
+    expect(response.body.refreshToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(response.body.refreshTokenExpiresInSeconds).toBe(1_209_600);
     expect(tokenProvider.extractMemberId(response.body.accessToken as string)).toBe(1);
     expect(JSON.stringify(response.body)).not.toContain('Password1!');
     expect(response.headers['set-cookie']).toBeUndefined();

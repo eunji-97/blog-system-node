@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>인증과 암호화·해시·서명 완전 가이드 — blog-system-node</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-alt: #1a2640;
+      --border: #2a3b5c;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --purple: #c084fc;
+      --purple-bg: rgba(192, 132, 252, 0.14);
+      --code-bg: #080d18;
+      --radius: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    header.nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      font-weight: 800;
+      color: #fff;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--sky-bg);
+      color: var(--sky);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .nav-links a:hover {
+      background: var(--surface);
+      color: #fff;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 32px;
+      scroll-margin-top: 72px;
+    }
+    .eyebrow {
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--sky);
+      margin-bottom: 6px;
+    }
+    h1 { margin: 0 0 10px; font-size: 1.75rem; color: #fff; line-height: 1.3; }
+    h2 { margin: 0 0 12px; font-size: 1.38rem; color: #fff; }
+    h3 { margin: 22px 0 8px; font-size: 1.08rem; color: #f8fafc; }
+    p { margin: 0 0 12px; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--code-bg);
+      color: #7dd3fc;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin: 18px 0;
+    }
+    .mini-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .mini-card.sky { border-top: 3px solid var(--sky); }
+    .mini-card.green { border-top: 3px solid var(--green); }
+    .mini-card.purple { border-top: 3px solid var(--purple); }
+    .mini-card.red { border-top: 3px solid var(--red); }
+    .mini-card h3 { margin-top: 0; }
+
+    .diagram {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin: 16px 0;
+      overflow-x: auto;
+    }
+    .caption {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--surface-alt); color: #cbd5e1; }
+
+    .callout {
+      border-radius: 8px;
+      padding: 13px 15px;
+      margin: 14px 0;
+      font-size: 0.92rem;
+      border-left: 4px solid var(--amber);
+      background: var(--amber-bg);
+      color: #fef3c7;
+    }
+    .callout.danger {
+      border-left-color: var(--red);
+      background: var(--red-bg);
+      color: #fee2e2;
+    }
+    .callout.info {
+      border-left-color: var(--sky);
+      background: var(--sky-bg);
+      color: #e0f2fe;
+    }
+    .callout strong { color: #fff; }
+
+    /* Anatomy visual */
+    .token-anatomy {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      word-break: break-all;
+      margin: 12px 0;
+    }
+    .seg {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .seg-a { background: var(--red-bg); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.4); }
+    .seg-b { background: var(--purple-bg); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.4); }
+    .seg-c { background: var(--sky-bg); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .seg-g { background: var(--green-bg); color: #bbf7d0; border: 1px solid rgba(34, 197, 94, 0.4); }
+
+    /* Interactive Sandbox */
+    .lab-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-top: 16px;
+    }
+    .lab-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    input.lab-input {
+      flex: 1 1 260px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+    }
+    button.btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--sky);
+      background: var(--sky);
+      color: #0b1120;
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    button.btn.secondary { background: transparent; color: var(--sky); }
+    button.btn.danger { background: var(--red); border-color: var(--red); color: #0b1120; }
+    button.btn.green { background: var(--green); border-color: var(--green); color: #0b1120; }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .output-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .sim-table {
+      width: 100%;
+      margin-top: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+    .tag-ok {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: #86efac;
+      font-weight: 700;
+    }
+    .tag-revoked {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--red-bg);
+      color: #fca5a5;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <div class="brand">
+        <span>인증 · 암호화 가이드</span>
+        <span class="pill">blog-system-node</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#concepts">1. 암호화 vs 해시 vs 서명</a>
+        <a href="#bcrypt">2. 비밀번호 (BCrypt)</a>
+        <a href="#jwt">3. 액세스 토큰 (JWT HS256)</a>
+        <a href="#refresh">4. 리프레시 토큰 (SHA-256 · 회전)</a>
+        <a href="#lab">5. 직접 체험 실습실</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. 큰 그림 -->
+    <section id="concepts" class="card">
+      <div class="eyebrow">Step 1 · Big Picture</div>
+      <h1>흔히 "암호화"라고 부르지만, 실제로는 3가지 기술이 다릅니다</h1>
+      <p>
+        실무에서 흔히 "비밀번호를 암호화한다"라고 말하지만, 보안 설계에서는 <strong>양방향 암호화</strong>, <strong>단방향 해시</strong>, <strong>디지털 서명</strong>을 엄격히 구분해야 합니다.
+        <code>blog-system-node</code>는 <strong>양방향 암호화를 사용하지 않고</strong>, 각 데이터의 성격에 맞는 <strong>3가지 전용 도구(BCrypt · JWT HS256 · SHA-256)</strong>를 나눠 씁니다.
+      </p>
+
+      <div class="grid-3">
+        <div class="mini-card red">
+          <h3>양방향 암호화 (AES 등) — 미사용</h3>
+          <p><strong>특징:</strong> 비밀 키로 잠그고, 같은 키로 <strong>원문 복구(복호화)</strong>가 가능합니다.</p>
+          <p><strong>왜 안 쓰나요?</strong> DB와 암호화 키가 함께 유출되면 모든 회원의 원문 비밀번호가 그대로 복구되기 때문입니다 (<code>ADR-0002</code>).</p>
+        </div>
+        <div class="mini-card green">
+          <h3>단방향 해시 (BCrypt · SHA-256)</h3>
+          <p><strong>특징:</strong> 원문 → 해시 변환은 가능하지만, <strong>해시 → 원문 복구는 불가능</strong>합니다.</p>
+          <p><strong>어디에 쓰나요?</strong><br />• 원문 비밀번호 → <strong>BCrypt</strong> (느림 + 랜덤 솔트)<br />• 리프레시 토큰 → <strong>SHA-256</strong> (빠름 + 결정적)</p>
+        </div>
+        <div class="mini-card sky">
+          <h3>서명 (JWT HS256 / HMAC)</h3>
+          <p><strong>특징:</strong> 내용을 숨기는 것이 아니라, <strong>누가 발급했고 중간에 변조되지 않았는지</strong>만 증명합니다.</p>
+          <p><strong>어디에 쓰나요?</strong> 30분(1,800초)짜리 Stateless <strong>액세스 토큰(<code>AccessToken</code>)</strong>으로 매 요청 DB 조회 없이 회원 ID를 검증합니다.</p>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>대상 데이터</th>
+            <th>적용 기술</th>
+            <th>복구 가능?</th>
+            <th>같은 입력 → 같은 결과?</th>
+            <th>우리 프로젝트 파일</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>원문 비밀번호 (<code>RawPassword</code>)</td>
+            <td><strong>BCrypt</strong> (<code>bcryptjs</code>)</td>
+            <td>불가능</td>
+            <td>아니오 (매번 새 랜덤 솔트)</td>
+            <td><code>src/auth/infrastructure/BcryptPasswordHasher.ts</code></td>
+          </tr>
+          <tr>
+            <td>액세스 토큰 (<code>AccessToken</code>)</td>
+            <td><strong>JWT HS256</strong> (<code>jsonwebtoken</code>)</td>
+            <td>Payload는 누구나 디코딩 가능 (서명만 검증)</td>
+            <td>발급 시각(<code>iat</code>)에 따라 다름</td>
+            <td><code>src/auth/infrastructure/JwtTokenProvider.ts</code></td>
+          </tr>
+          <tr>
+            <td>리프레시 토큰 (<code>RefreshToken</code>)</td>
+            <td><strong>256비트 난수 + SHA-256</strong> (<code>node:crypto</code>)</td>
+            <td>불가능 (DB에는 해시만 저장)</td>
+            <td>예 (결정적 → DB <code>UNIQUE</code> O(1) 조회)</td>
+            <td><code>CryptoRefreshTokenGenerator.ts</code> · <code>Sha256RefreshTokenHasher.ts</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 2. BCrypt -->
+    <section id="bcrypt" class="card">
+      <div class="eyebrow">Step 2 · Password Hashing (BCrypt)</div>
+      <h2>비밀번호는 왜 BCrypt로 해싱하고, 어떻게 비교할까요?</h2>
+      <p>
+        사람이 정하는 비밀번호는 길이가 짧고 패턴이 있어 공격자가 수십억 개를 대입(Brute-force / Rainbow Table)할 수 있습니다.
+        그래서 비밀번호는 <strong>① 일부러 계산을 느리게(작업 계수, Cost Factor)</strong> 만들고, <strong>② 매번 다른 랜덤 소금(Salt)</strong>을 섞는 <strong>BCrypt</strong>를 사용합니다.
+      </p>
+
+      <h3>DB에 저장되는 BCrypt 해시 문자열 해부</h3>
+      <div class="token-anatomy">
+        <span class="seg seg-a">$2b$</span>
+        <span class="seg seg-b">10$</span>
+        <span class="seg seg-c">N9qo8uLOickgx2ZMRZoMye</span>
+        <span class="seg seg-g">IjZAgcfl7p92ldGxad68LJZdL17lhWy</span>
+      </div>
+      <ul>
+        <li><strong style="color:#fca5a5;"><code>$2b$</code></strong>: BCrypt 알고리즘 버전</li>
+        <li><strong style="color:#e9d5ff;"><code>10$</code></strong>: 작업 계수(Cost Factor = 2<sup>10</sup> = 1,024회 반복 연산) — 공격 속도를 극도로 늦춤</li>
+        <li><strong style="color:#bae6fd;">22자 문자열</strong>: 가입할 때 자동 생성된 <strong>랜덤 솔트(Salt)</strong> — 같은 비밀번호를 쓰는 두 회원도 DB 해시가 완전히 달라짐</li>
+        <li><strong style="color:#bbf7d0;">31자 문자열</strong>: 원문 비밀번호 + 솔트를 1,024회 섞어 만든 최종 단방향 해시</li>
+      </ul>
+
+      <div class="diagram">
+        <svg viewBox="0 0 960 220" width="100%" height="auto" role="img" aria-label="BCrypt 가입과 로그인 검증 비교">
+          <defs>
+            <marker id="arr1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+            </marker>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+          </defs>
+
+          <!-- Signup row -->
+          <text x="20" y="28" fill="#22c55e" font-size="13" font-weight="700">① 회원 가입 시 (BcryptPasswordHasher.hash)</text>
+          <rect x="20" y="40" width="180" height="46" rx="8" fill="#1a2640" stroke="#64748b" />
+          <text x="110" y="61" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">원문 비밀번호</text>
+          <text x="110" y="77" text-anchor="middle" fill="#94a3b8" font-size="11">"Password1!"</text>
+
+          <line x1="200" y1="63" x2="255" y2="63" stroke="#22c55e" stroke-width="2" marker-end="url(#arr1)" />
+
+          <rect x="260" y="40" width="260" height="46" rx="8" fill="#1a2640" stroke="#22c55e" />
+          <text x="390" y="61" text-anchor="middle" fill="#bbf7d0" font-size="12" font-weight="700">랜덤 솔트 생성 + BCrypt (cost=10)</text>
+          <text x="390" y="77" text-anchor="middle" fill="#94a3b8" font-size="11">bcrypt.hash(raw, 10)</text>
+
+          <line x1="520" y1="63" x2="575" y2="63" stroke="#22c55e" stroke-width="2" marker-end="url(#arr1)" />
+
+          <rect x="580" y="40" width="360" height="46" rx="8" fill="#1a2640" stroke="#22c55e" />
+          <text x="760" y="61" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">MySQL members.password_hash 저장</text>
+          <text x="760" y="77" text-anchor="middle" fill="#86efac" font-size="11">$2b$10$[솔트][해시] (원문은 즉시 폐기!)</text>
+
+          <!-- Login row -->
+          <text x="20" y="128" fill="#38bdf8" font-size="13" font-weight="700">② 로그인 검증 시 (BcryptPasswordHasher.matches)</text>
+          <rect x="20" y="140" width="230" height="54" rx="8" fill="#1a2640" stroke="#64748b" />
+          <text x="135" y="162" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">1번 인자: 입력 원문 "Password1!"</text>
+          <text x="135" y="180" text-anchor="middle" fill="#7dd3fc" font-size="11">2번 인자: DB의 $2b$10$[솔트][해시]</text>
+
+          <line x1="250" y1="167" x2="300" y2="167" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr2)" />
+
+          <rect x="305" y="140" width="335" height="54" rx="8" fill="#1a2640" stroke="#38bdf8" />
+          <text x="472" y="162" text-anchor="middle" fill="#e0f2fe" font-size="12" font-weight="700">2번 인자에서 [솔트]만 꺼내 1번 인자를 재해싱</text>
+          <text x="472" y="180" text-anchor="middle" fill="#94a3b8" font-size="11">bcrypt.compare(rawPassword, passwordHash.value)</text>
+
+          <line x1="640" y1="167" x2="690" y2="167" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr2)" />
+
+          <rect x="695" y="140" width="245" height="54" rx="8" fill="#1a2640" stroke="#38bdf8" />
+          <text x="817" y="162" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">두 해시 상수시간 비교</text>
+          <text x="817" y="180" text-anchor="middle" fill="#86efac" font-size="11">일치 → true / 불일치 → false</text>
+        </svg>
+        <div class="caption">그림 1. 복호화 없이 솔트를 꺼내 재해싱으로 일치 여부를 판단하는 BCrypt 동작 원리</div>
+      </div>
+
+      <div class="callout">
+        <strong>왜 원문 비밀번호 최대 길이를 72자로 제한했나요? (<code>R5</code>)</strong><br />
+        BCrypt 알고리즘은 입력 바이트가 72바이트를 넘어가면 뒷부분을 조용히 잘라(truncate) 버립니다.
+        그래서 <code>RawPassword.create()</code>에서 8~72자로 제한해 73자 이상 입력이 72자 비밀번호와 같게 취급되는 보안 허점을 원천 차단했습니다.
+      </div>
+    </section>
+
+    <!-- 3. JWT -->
+    <section id="jwt" class="card">
+      <div class="eyebrow">Step 3 · Stateless Access Token (JWT HS256)</div>
+      <h2>로그인 후 받는 JWT는 암호화가 아니라 "위조 방지 도장(서명)"입니다</h2>
+      <p>
+        로그인에 성공하면 서버는 DB에 세션을 만들지 않는 대신, <strong>서명된 JWT(<code>AccessToken</code>)</strong>를 발급합니다.
+        JWT는 점(<code>.</code>)으로 구분된 3조각으로 이루어져 있습니다.
+      </p>
+
+      <div class="token-anatomy">
+        <span class="seg seg-a">eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9</span>
+        <span>.</span>
+        <span class="seg seg-b">eyJzdWIiOiI0MiIsImlhdCI6MTc2NTk2MjAwMCwiZXhwIjoxNzY1OTYzODAwfQ</span>
+        <span>.</span>
+        <span class="seg seg-c">HMACSHA256(Header + "." + Payload, JWT_SECRET)</span>
+      </div>
+
+      <div class="grid-3">
+        <div class="mini-card red">
+          <h3>① Header (머리말)</h3>
+          <p><code>{"alg":"HS256","typ":"JWT"}</code></p>
+          <p>어떤 서명 알고리즘을 썼는지 적혀 있습니다. 단순 Base64Url 인코딩이라 누구나 볼 수 있습니다.</p>
+        </div>
+        <div class="mini-card purple">
+          <h3>② Payload (본문)</h3>
+          <p><code>{"sub":"42","iat":...,"exp":...}</code></p>
+          <p>회원 ID(<code>sub</code>), 발급 시각(<code>iat</code>), 만료 시각(<code>exp</code>)만 담습니다. <strong>누구나 디코딩 가능하므로 비밀번호는 절대 넣지 않습니다.</strong></p>
+        </div>
+        <div class="mini-card sky">
+          <h3>③ Signature (서명)</h3>
+          <p><code>HMAC-SHA256(①.②, JWT_SECRET)</code></p>
+          <p>서버만 아는 32바이트 이상 <code>JWT_SECRET</code>으로 찍은 도장입니다. 공격자가 <code>sub</code>를 <code>42</code>→<code>1</code>로 1글자만 고쳐도 서명이 완전히 틀어져 <code>401</code>로 거절됩니다.</p>
+        </div>
+      </div>
+
+      <div class="callout danger">
+        <strong>필수 보안 가드레일 2가지 (<code>JwtTokenProvider.ts</code>):</strong><br />
+        1. <strong>알고리즘 고정 (<code>algorithms: ['HS256']</code>)</strong>: 공격자가 헤더의 <code>alg</code>를 <code>"none"</code>으로 바꿔 서명 없이 통과하려는 취약점을 원천 차단합니다.<br />
+        2. <strong>서명 키 32바이트 이상 강제 (<code>JwtConfig</code>)</strong>: 짧은 비밀 키는 오프라인 무차별 대입으로 뚫릴 수 있으므로 UTF-8 32바이트(256비트) 미만이면 서버 기동 자체를 거부합니다.
+      </div>
+    </section>
+
+    <!-- 4. Refresh Token -->
+    <section id="refresh" class="card">
+      <div class="eyebrow">Step 4 · Refresh Token (SHA-256 · Rotation · Reuse Detection)</div>
+      <h2>리프레시 토큰은 왜 SHA-256을 쓰고, 왜 "회전 + 재사용 탐지"를 할까요?</h2>
+      <p>
+        액세스 토큰은 만료가 <strong>30분(1,800초)</strong>으로 짧아 탈취 피해를 줄여 주지만, 30분마다 다시 로그인할 수는 없습니다.
+        그래서 <strong>14일(1,209,600초)</strong>짜리 <code>RefreshToken</code>을 발급해 새 액세스 토큰을 받도록 하되,
+        <strong>서버 DB(<code>refresh_tokens</code>)에 해시를 저장해 로그아웃과 탈취 대응</strong>을 완벽하게 통제합니다.
+      </p>
+
+      <div class="callout info">
+        <strong>핵심 질문: 왜 비밀번호는 BCrypt인데, 리프레시 토큰은 SHA-256인가요?</strong><br />
+        • <strong>비밀번호</strong>는 사람이 외우는 짧은 문자열이라 느린 <strong>BCrypt + 랜덤 솔트</strong>가 필수입니다.<br />
+        • <strong>리프레시 토큰</strong>은 <code>CryptoRefreshTokenGenerator</code>가 만든 <strong>256비트(2<sup>256</sup>가지) 완전 랜덤 문자열</strong>이라 사전·무차별 공격이 물리적으로 불가능합니다.<br />
+        • 또한 BCrypt는 매번 해시가 달라져서 DB에서 <code>WHERE token_hash = ?</code>로 바로 찾을 수 없지만, <strong>SHA-256은 같은 토큰이면 항상 같은 64자 16진수</strong>가 나오므로 <code>UNIQUE</code> 인덱스로 O(1) 즉시 조회할 수 있습니다.
+      </div>
+
+      <h3>토큰 회전(TokenRotation) &amp; 탈취 재사용 탐지(ReuseDetection) 흐름</h3>
+      <div class="diagram">
+        <svg viewBox="0 0 960 270" width="100%" height="auto" role="img" aria-label="리프레시 토큰 회전과 재사용 탐지">
+          <defs>
+            <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+            </marker>
+            <marker id="arrR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" />
+            </marker>
+          </defs>
+
+          <!-- Normal Rotation -->
+          <text x="18" y="26" fill="#22c55e" font-size="13" font-weight="700">정상 흐름: 토큰 회전 (1회용 사용 후 즉시 폐기, 같은 TokenFamily 계승)</text>
+
+          <rect x="18" y="40" width="210" height="66" rx="8" fill="#1a2640" stroke="#22c55e" />
+          <text x="123" y="62" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">로그인 → RT #1 발급</text>
+          <text x="123" y="80" text-anchor="middle" fill="#86efac" font-size="11">family = UUID-A</text>
+          <text x="123" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">revoked = false</text>
+
+          <line x1="228" y1="73" x2="292" y2="73" stroke="#22c55e" stroke-width="2" marker-end="url(#arrG)" />
+          <text x="260" y="64" text-anchor="middle" fill="#86efac" font-size="10">/refresh</text>
+
+          <rect x="296" y="40" width="290" height="66" rx="8" fill="#1a2640" stroke="#38bdf8" />
+          <text x="441" y="62" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">원자적 회전 (prisma.$transaction)</text>
+          <text x="441" y="80" text-anchor="middle" fill="#fca5a5" font-size="11">RT #1 → revoked = true (즉시 폐기)</text>
+          <text x="441" y="96" text-anchor="middle" fill="#86efac" font-size="11">RT #2 생성 (같은 family = UUID-A)</text>
+
+          <line x1="586" y1="73" x2="646" y2="73" stroke="#22c55e" stroke-width="2" marker-end="url(#arrG)" />
+
+          <rect x="650" y="40" width="290" height="66" rx="8" fill="#1a2640" stroke="#22c55e" />
+          <text x="795" y="62" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">정상 사용자: RT #2 보관</text>
+          <text x="795" y="80" text-anchor="middle" fill="#86efac" font-size="11">새 AccessToken + 새 RT #2 수신</text>
+          <text x="795" y="96" text-anchor="middle" fill="#94a3b8" font-size="11">RT #1은 더 이상 유효하지 않음</text>
+
+          <!-- Attack Reuse Detection -->
+          <text x="18" y="148" fill="#f87171" font-size="13" font-weight="700">탈취 상황: 공격자가 훔친 옛날 RT #1(revoked=true)을 다시 제출하면?</text>
+
+          <rect x="18" y="162" width="230" height="78" rx="8" fill="#2c161d" stroke="#f87171" />
+          <text x="133" y="185" text-anchor="middle" fill="#fecaca" font-size="12" font-weight="700">공격자가 RT #1 재제출</text>
+          <text x="133" y="204" text-anchor="middle" fill="#fca5a5" font-size="11">POST /api/v1/auth/refresh</text>
+          <text x="133" y="222" text-anchor="middle" fill="#fca5a5" font-size="11">DB 조회 결과: revoked === true!</text>
+
+          <line x1="248" y1="201" x2="310" y2="201" stroke="#f87171" stroke-width="2" marker-end="url(#arrR)" />
+
+          <rect x="314" y="162" width="310" height="78" rx="8" fill="#2c161d" stroke="#f87171" />
+          <text x="469" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">재사용 탐지 발동 (ReuseDetection)</text>
+          <text x="469" y="204" text-anchor="middle" fill="#fecaca" font-size="11">revokeAllByTokenFamily("UUID-A") 커밋</text>
+          <text x="469" y="222" text-anchor="middle" fill="#fbbf24" font-size="11">RT #1, RT #2 등 가족 전체 즉시 폐기!</text>
+
+          <line x1="624" y1="201" x2="684" y2="201" stroke="#f87171" stroke-width="2" marker-end="url(#arrR)" />
+
+          <rect x="688" y="162" width="252" height="78" rx="8" fill="#2c161d" stroke="#f87171" />
+          <text x="814" y="185" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">공격자·피해자 모두 차단</text>
+          <text x="814" y="204" text-anchor="middle" fill="#fca5a5" font-size="11">401 REUSED_REFRESH_TOKEN</text>
+          <text x="814" y="222" text-anchor="middle" fill="#94a3b8" font-size="11">피해자도 재로그인 유도(추가 탈취 차단)</text>
+        </svg>
+        <div class="caption">그림 2. 1회용 리프레시 토큰 회전과 탈취 탐지 시 패밀리 전체 무효화 과정</div>
+      </div>
+
+      <h3>민감정보 로그·직렬화 다중 방어 요약 (<code>R9</code>, <code>R20</code>)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>방어 계층</th>
+            <th>구현 위치</th>
+            <th>차단 대상</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>값 객체 / 엔티티</td>
+            <td><code>RawPassword</code>, <code>PasswordHash</code>, <code>RefreshTokenHash</code>, <code>Member</code>, <code>RefreshToken</code></td>
+            <td><code>toString()</code>·<code>toJSON()</code>에서 원문·해시를 <code>[****]</code> 마스킹 또는 필드 자체 제외</td>
+          </tr>
+          <tr>
+            <td>환경 설정 객체</td>
+            <td><code>JwtConfig</code></td>
+            <td><code>toString()</code>·<code>toJSON()</code>에서 <code>secret=****</code> 마스킹</td>
+          </tr>
+          <tr>
+            <td>구조화 로거</td>
+            <td><code>src/common/infrastructure/logger.ts</code> (Pino <code>redact</code>)</td>
+            <td><code>password</code>, <code>rawPassword</code>, <code>passwordHash</code>, <code>refreshToken</code>, <code>refreshTokenHash</code>, <code>authorization</code> 헤더 자동 <code>[REDACTED]</code> 치환</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 5. 인터랙티브 실습실 -->
+    <section id="lab" class="card">
+      <div class="eyebrow">Step 5 · Interactive Lab (Offline)</div>
+      <h2>직접 만져보며 이해하는 3가지 미니 실습실</h2>
+      <p>외부 서버 없이 브라우저 내장 Web Crypto API로 실제 해시·서명 검증·토큰 회전을 직접 실험해 볼 수 있습니다.</p>
+
+      <!-- Lab 1: SHA-256 -->
+      <div class="lab-box">
+        <h3 style="margin-top:0;">실습 1. 리프레시 토큰 생성(32B Base64URL) → SHA-256 해시 변환</h3>
+        <div class="lab-row">
+          <input id="rtInput" class="lab-input" type="text" placeholder="원문 리프레시 토큰 입력 또는 버튼으로 랜덤 생성" />
+          <button id="genRtBtn" class="btn" type="button">32바이트 난수 토큰 생성</button>
+        </div>
+        <div id="rtOutput" class="output-box">버튼을 눌러 CryptoRefreshTokenGenerator + Sha256RefreshTokenHasher 동작을 확인하세요.</div>
+      </div>
+
+      <!-- Lab 2: JWT Tamper -->
+      <div class="lab-box">
+        <h3 style="margin-top:0;">실습 2. JWT HS256 서명 발급 &amp; Payload 1글자 변조 실험</h3>
+        <div class="lab-row">
+          <input id="jwtMemberId" class="lab-input" style="max-width:180px;" type="number" min="1" value="42" />
+          <button id="issueJwtBtn" class="btn" type="button">HS256 토큰 발급</button>
+          <button id="tamperJwtBtn" class="btn danger" type="button" disabled>Payload 회원 ID 변조 (42 → 1)</button>
+          <button id="verifyJwtBtn" class="btn green" type="button" disabled>서명 검증 실행</button>
+        </div>
+        <div id="jwtOutput" class="output-box">"HS256 토큰 발급" 버튼을 눌러 JWT 구조를 확인하세요.</div>
+      </div>
+
+      <!-- Lab 3: Rotation & Reuse Simulator -->
+      <div class="lab-box">
+        <h3 style="margin-top:0;">실습 3. 리프레시 토큰 회전(Rotation) &amp; 탈취 재사용 탐지(ReuseDetection) 시뮬레이터</h3>
+        <div class="lab-row">
+          <button id="simLoginBtn" class="btn" type="button">1. 로그인 (RT #1 발급)</button>
+          <button id="simRotateBtn" class="btn green" type="button" disabled>2. 정상 재발급 (토큰 회전)</button>
+          <button id="simReuseBtn" class="btn danger" type="button" disabled>3. 공격자: 폐기된 RT #1 재사용!</button>
+          <button id="simTryLatestBtn" class="btn secondary" type="button" disabled>4. 피해자: 최신 RT로 재발급 시도</button>
+        </div>
+        <div id="simLog" class="output-box">1번 로그인 버튼부터 순서대로 눌러 보세요.</div>
+        <table class="sim-table" id="simTable" style="display:none;">
+          <thead>
+            <tr>
+              <th>토큰 이름</th>
+              <th>token_family</th>
+              <th>DB 저장값 (token_hash 앞 16자)</th>
+              <th>revoked 상태</th>
+            </tr>
+          </thead>
+          <tbody id="simTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Helpers (Base64URL + Web Crypto SHA-256 / HMAC-SHA256)
+    function bytesToBase64Url(bytes) {
+      let binary = '';
+      bytes.forEach((b) => { binary += String.fromCharCode(b); });
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    function strToBase64Url(str) {
+      return bytesToBase64Url(new TextEncoder().encode(str));
+    }
+
+    function bytesToHex(bytes) {
+      return Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function sha256Hex(text) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return bytesToHex(new Uint8Array(digest));
+    }
+
+    async function hmacSha256Base64Url(data, secret) {
+      const key = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
+      return bytesToBase64Url(new Uint8Array(sig));
+    }
+
+    // Lab 1: Refresh Token + SHA-256
+    const rtInput = document.getElementById('rtInput');
+    const rtOutput = document.getElementById('rtOutput');
+
+    async function updateRtHash(raw) {
+      if (!raw.trim()) {
+        rtOutput.textContent = '빈 문자열은 Sha256RefreshTokenHasher가 401 INVALID_REFRESH_TOKEN으로 거절합니다.';
+        return;
+      }
+      const hex = await sha256Hex(raw);
+      rtOutput.textContent =
+        `[클라이언트 보관 · 원문 RefreshToken]\n` +
+        `값: ${raw}\n` +
+        `길이: ${raw.length}자\n\n` +
+        `[MySQL refresh_tokens.token_hash 저장값 · SHA-256]\n` +
+        `값: ${hex}\n` +
+        `길이: ${hex.length}자 (64자 소문자 16진수)\n` +
+        `특징: 같은 원문을 넣으면 항상 100% 동일한 해시 생성 → UNIQUE 인덱스 O(1) 단건 조회 가능!`;
+    }
+
+    document.getElementById('genRtBtn').addEventListener('click', async () => {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      const token = bytesToBase64Url(bytes);
+      rtInput.value = token;
+      await updateRtHash(token);
+    });
+
+    rtInput.addEventListener('input', () => {
+      void updateRtHash(rtInput.value);
+    });
+
+    // Lab 2: JWT HS256
+    const DEMO_SECRET = '0123456789abcdef0123456789abcdef';
+    let currentJwt = '';
+    const jwtOutput = document.getElementById('jwtOutput');
+    const tamperJwtBtn = document.getElementById('tamperJwtBtn');
+    const verifyJwtBtn = document.getElementById('verifyJwtBtn');
+
+    document.getElementById('issueJwtBtn').addEventListener('click', async () => {
+      const memberId = Math.max(1, Number(document.getElementById('jwtMemberId').value) || 42);
+      const iat = Math.floor(Date.now() / 1000);
+      const exp = iat + 1800;
+      const header = { alg: 'HS256', typ: 'JWT' };
+      const payload = { sub: String(memberId), iat, exp };
+
+      const h = strToBase64Url(JSON.stringify(header));
+      const p = strToBase64Url(JSON.stringify(payload));
+      const sig = await hmacSha256Base64Url(`${h}.${p}`, DEMO_SECRET);
+      currentJwt = `${h}.${p}.${sig}`;
+
+      tamperJwtBtn.disabled = false;
+      verifyJwtBtn.disabled = false;
+
+      jwtOutput.textContent =
+        `[발급된 AccessToken (HS256)]\n${currentJwt}\n\n` +
+        `Header  : ${JSON.stringify(header)}\n` +
+        `Payload : ${JSON.stringify(payload)}  ← 암호화가 아니므로 누구나 디코딩 가능!\n` +
+        `Secret  : 32바이트 서버 비밀 키로 서명 완료`;
+    });
+
+    tamperJwtBtn.addEventListener('click', () => {
+      if (!currentJwt) return;
+      const parts = currentJwt.split('.');
+      const fakePayload = { sub: '1', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 1800 };
+      parts[1] = strToBase64Url(JSON.stringify(fakePayload));
+      currentJwt = parts.join('.');
+
+      jwtOutput.textContent =
+        `[공격자가 Payload를 sub="1"(관리자/타인)로 변조함!]\n${currentJwt}\n\n` +
+        `변조된 Payload : ${JSON.stringify(fakePayload)}\n` +
+        `서명(Signature): 비밀 키를 모르므로 기존 서명을 그대로 붙임 → 이제 "서명 검증 실행"을 눌러보세요!`;
+    });
+
+    verifyJwtBtn.addEventListener('click', async () => {
+      if (!currentJwt) return;
+      const [h, p, sig] = currentJwt.split('.');
+      const expectedSig = await hmacSha256Base64Url(`${h}.${p}`, DEMO_SECRET);
+      if (sig === expectedSig) {
+        const decoded = JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/')));
+        jwtOutput.textContent =
+          `✅ 서명 검증 통과 (200 OK)\n` +
+          `복원된 authenticatedMemberId = ${decoded.sub}\n` +
+          `DB 조회 없이 서명 계산만으로 인증 완료 (Stateless)!`;
+      } else {
+        jwtOutput.textContent =
+          `❌ 서명 불일치 → 401 INVALID_TOKEN 거절!\n` +
+          `제출된 서명 : ${sig}\n` +
+          `서버 재계산 : ${expectedSig}\n` +
+          `Payload가 단 1글자만 바뀌어도 서명이 완전히 달라져 위조가 즉시 탐지됩니다.`;
+      }
+    });
+
+    // Lab 3: Rotation & Reuse Detection Simulator
+    const simState = {
+      family: '',
+      tokens: [],
+      seq: 0
+    };
+
+    const simLoginBtn = document.getElementById('simLoginBtn');
+    const simRotateBtn = document.getElementById('simRotateBtn');
+    const simReuseBtn = document.getElementById('simReuseBtn');
+    const simTryLatestBtn = document.getElementById('simTryLatestBtn');
+    const simLog = document.getElementById('simLog');
+    const simTable = document.getElementById('simTable');
+    const simTableBody = document.getElementById('simTableBody');
+
+    function renderSimTable() {
+      simTable.style.display = simState.tokens.length ? 'table' : 'none';
+      simTableBody.innerHTML = simState.tokens
+        .map(
+          (t) => `
+          <tr>
+            <td>${t.label}</td>
+            <td>${t.family.slice(0, 8)}...</td>
+            <td>${t.hash.slice(0, 16)}...</td>
+            <td>${t.revoked ? '<span class="tag-revoked">revoked = true</span>' : '<span class="tag-ok">active (false)</span>'}</td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    async function makeSimToken(label, family) {
+      const bytes = new Uint8Array(32);
+      crypto.getRandomValues(bytes);
+      const raw = bytesToBase64Url(bytes);
+      const hash = await sha256Hex(raw);
+      return { label, family, raw, hash, revoked: false };
+    }
+
+    simLoginBtn.addEventListener('click', async () => {
+      simState.family = crypto.randomUUID();
+      simState.seq = 1;
+      const rt1 = await makeSimToken('RT #1', simState.family);
+      simState.tokens = [rt1];
+      simRotateBtn.disabled = false;
+      simReuseBtn.disabled = true;
+      simTryLatestBtn.disabled = false;
+      simLog.textContent = `✅ [1. 로그인 성공] 신규 tokenFamily(${simState.family.slice(0, 8)}...)로 RT #1 발급 및 SHA-256 해시 저장 완료.`;
+      renderSimTable();
+    });
+
+    simRotateBtn.addEventListener('click', async () => {
+      const latest = simState.tokens[simState.tokens.length - 1];
+      if (!latest || latest.revoked) return;
+      latest.revoked = true;
+      simState.seq += 1;
+      const next = await makeSimToken(`RT #${simState.seq}`, simState.family);
+      simState.tokens.push(next);
+      simReuseBtn.disabled = false;
+      simLog.textContent =
+        `🔄 [2. 토큰 회전 성공 (200 OK)]\n` +
+        `• 기존 ${latest.label} → revoked = true (즉시 폐기)\n` +
+        `• 신규 ${next.label} 발급 (같은 family 유지) + 새 AccessToken 발급\n` +
+        `이제 3번 버튼을 눌러 공격자가 이미 폐기된 RT #1을 재사용하는 상황을 시뮬레이션해 보세요!`;
+      renderSimTable();
+    });
+
+    simReuseBtn.addEventListener('click', () => {
+      const first = simState.tokens[0];
+      if (!first || !first.revoked) return;
+      simState.tokens.forEach((t) => { t.revoked = true; });
+      simRotateBtn.disabled = true;
+      simReuseBtn.disabled = true;
+      simLog.textContent =
+        `🚨 [3. 재사용 탐지 발동! → 401 REUSED_REFRESH_TOKEN]\n` +
+        `공격자가 이미 폐기된 RT #1을 제출했습니다!\n` +
+        `서버는 탈취 시도로 간주해 revokeAllByTokenFamily("${simState.family.slice(0, 8)}...")를 즉시 커밋하여 가족 전체(RT #1 ~ RT #${simState.seq})를 폐기했습니다.\n` +
+        `이제 4번 버튼을 눌러 피해자의 최신 RT #${simState.seq}도 차단되는지 확인해 보세요!`;
+      renderSimTable();
+    });
+
+    simTryLatestBtn.addEventListener('click', () => {
+      const latest = simState.tokens[simState.tokens.length - 1];
+      if (!latest) return;
+      if (latest.revoked) {
+        simLog.textContent =
+          `🛑 [4. 최신 ${latest.label} 재발급 거절 → 401 REUSED_REFRESH_TOKEN]\n` +
+          `패밀리 전체가 이미 폐기되었기 때문에 정상 회전으로 받았던 최신 토큰도 즉시 차단됩니다.\n` +
+          `회원은 비밀번호로 다시 로그인해 완전히 새로운 tokenFamily를 발급받게 됩니다.`;
+      } else {
+        simLog.textContent = `✅ 현재 최신 ${latest.label}은 아직 유효(revoked = false)합니다. 2번(회전) → 3번(재사용) 순서로 탈취 상황을 테스트해 보세요.`;
+      }
+    });
+  </script>
+</body>
+</html>

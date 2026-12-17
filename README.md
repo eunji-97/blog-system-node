@@ -8,7 +8,7 @@
 
 - **Language / Runtime**: Node.js 24 LTS, TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`)
 - **Web Framework**: Express `5.x`, Zod v4 (요청 경계 검증), Pino (민감정보 자동 마스킹 구조화 로거)
-- **Auth**: Stateless JWT (`jsonwebtoken`, `HS256` 고정, 기본 1,800초), `bcryptjs` (`PasswordHasher`)
+- **Auth**: Stateless JWT (`jsonwebtoken`, `HS256` 고정, 기본 1,800초), `bcryptjs` (`PasswordHasher`), 리프레시 토큰(`node:crypto` 256비트 난수 + SHA-256 해시 저장 + 회전·재사용 탐지·로그아웃, 기본 1,209,600초)
 - **ORM / Database**: Prisma `6.19.3`, Docker MySQL `8.4` (`127.0.0.1:3309`, `utf8mb4`)
 
 ---
@@ -39,6 +39,15 @@
 - [x] Phase 6: 회원 로그인 유스케이스 및 API (`POST /api/v1/auth/login`)
 - [x] Phase 7: 내 정보 조회 유스케이스 및 API (`GET /api/v1/members/me`)
 - [x] Phase 8: 전체 인증 흐름 E2E 통합 검증 및 Docker MySQL `8.4` 마이그레이션·DB 통합 테스트 검증
+
+### 2차 확장: 리프레시 토큰 재발급 · 로그아웃 (`AC22`–`AC33`)
+
+- [x] Phase 0: 리프레시 토큰 도메인(`R13`–`R20`), API 명세(`AC22`–`AC33`), ADR(`0006`), 구현 계획서 작성
+- [x] Phase 1: `RefreshTokenHash`, `RefreshToken`, `RefreshTokenRepository`, Prisma `refresh_tokens` 마이그레이션 및 `PrismaRefreshTokenRepository`·`InMemoryRefreshTokenRepository`
+- [x] Phase 2: `CryptoRefreshTokenGenerator`, `Sha256RefreshTokenHasher`, `JwtConfig` 만료 설정 확장, Pino `redact` 마스킹
+- [x] Phase 3: `AuthService` 로그인 확장, 토큰 회전(`TokenRotation`), 재사용 탐지(`ReuseDetection`), 멱등 로그아웃 구현
+- [x] Phase 4: `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` API 및 통합 테스트 구현
+- [x] Phase 5: 10단계 전체 인증·재발급·재사용 탐지·로그아웃 무세션 E2E 검증, Docker MySQL `8.4` 통합 테스트 및 변이 테스트 100% 검증
 
 ---
 
