@@ -1,4 +1,8 @@
 import { Prisma, type PrismaClient, type RefreshTokenRecord } from '@prisma/client';
+import {
+  getActiveTransactionClient,
+  resolvePrismaClient,
+} from '../../common/infrastructure/PrismaTransactionManager.js';
 import { AuthErrorCode } from '../domain/AuthErrorCode.js';
 import { AuthException } from '../domain/AuthException.js';
 import { RefreshToken } from '../domain/RefreshToken.js';
@@ -33,7 +37,7 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
 
   public async save(token: RefreshToken): Promise<RefreshToken> {
     try {
-      const record = await this.prisma.refreshTokenRecord.create({
+      const record = await resolvePrismaClient(this.prisma).refreshTokenRecord.create({
         data: {
           memberId: token.memberId,
           tokenHash: token.tokenHash.value,
@@ -50,14 +54,14 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
   }
 
   public async findByTokenHash(tokenHash: RefreshTokenHash): Promise<RefreshToken | null> {
-    const record = await this.prisma.refreshTokenRecord.findUnique({
+    const record = await resolvePrismaClient(this.prisma).refreshTokenRecord.findUnique({
       where: { tokenHash: tokenHash.value },
     });
     return record === null ? null : toDomain(record);
   }
 
   public async findAllByTokenFamily(tokenFamily: string): Promise<RefreshToken[]> {
-    const records = await this.prisma.refreshTokenRecord.findMany({
+    const records = await resolvePrismaClient(this.prisma).refreshTokenRecord.findMany({
       where: { tokenFamily },
     });
     return records.map(toDomain);
@@ -67,22 +71,31 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
     if (revokedToken.id === null) {
       throw new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN);
     }
+    const newData = {
+      memberId: newToken.memberId,
+      tokenHash: newToken.tokenHash.value,
+      tokenFamily: newToken.tokenFamily,
+      issuedAt: newToken.issuedAt,
+      expiresAt: newToken.expiresAt,
+      revoked: false,
+    };
     try {
+      const activeTx = getActiveTransactionClient();
+      if (activeTx !== undefined) {
+        await activeTx.refreshTokenRecord.update({
+          where: { id: revokedToken.id },
+          data: { revoked: true },
+        });
+        const created = await activeTx.refreshTokenRecord.create({ data: newData });
+        return toDomain(created);
+      }
+
       const [, created] = await this.prisma.$transaction([
         this.prisma.refreshTokenRecord.update({
           where: { id: revokedToken.id },
           data: { revoked: true },
         }),
-        this.prisma.refreshTokenRecord.create({
-          data: {
-            memberId: newToken.memberId,
-            tokenHash: newToken.tokenHash.value,
-            tokenFamily: newToken.tokenFamily,
-            issuedAt: newToken.issuedAt,
-            expiresAt: newToken.expiresAt,
-            revoked: false,
-          },
-        }),
+        this.prisma.refreshTokenRecord.create({ data: newData }),
       ]);
       return toDomain(created);
     } catch (error) {
@@ -91,8 +104,16 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
   }
 
   public async revokeAllByTokenFamily(tokenFamily: string): Promise<number> {
-    const result = await this.prisma.refreshTokenRecord.updateMany({
+    const result = await resolvePrismaClient(this.prisma).refreshTokenRecord.updateMany({
       where: { tokenFamily, revoked: false },
+      data: { revoked: true },
+    });
+    return result.count;
+  }
+
+  public async revokeAllByMemberId(memberId: number): Promise<number> {
+    const result = await resolvePrismaClient(this.prisma).refreshTokenRecord.updateMany({
+      where: { memberId, revoked: false },
       data: { revoked: true },
     });
     return result.count;

@@ -63,4 +63,21 @@ describe('PrismaRefreshTokenRepository (MySQL integration)', () => {
       errorCode: AuthErrorCode.INVALID_REFRESH_TOKEN,
     });
   });
+
+  it('revokeAllByMemberId는 MySQL에서 대상 회원의 다중 기기 패밀리만 모두 폐기하고 타 회원은 유지한다', async () => {
+    const hashM1DeviceA = RefreshTokenHash.create('1'.repeat(64));
+    const hashM1DeviceB = RefreshTokenHash.create('2'.repeat(64));
+    const hashM2DeviceA = RefreshTokenHash.create('3'.repeat(64));
+
+    await repository.save(RefreshToken.issue(10, hashM1DeviceA, issuedAt, expiresAt));
+    await repository.save(RefreshToken.issue(10, hashM1DeviceB, issuedAt, expiresAt));
+    await repository.save(RefreshToken.issue(20, hashM2DeviceA, issuedAt, expiresAt));
+
+    const revokedCount = await repository.revokeAllByMemberId(10);
+    expect(revokedCount).toBe(2);
+
+    expect((await repository.findByTokenHash(hashM1DeviceA))?.revoked).toBe(true);
+    expect((await repository.findByTokenHash(hashM1DeviceB))?.revoked).toBe(true);
+    expect((await repository.findByTokenHash(hashM2DeviceA))?.revoked).toBe(false);
+  });
 });

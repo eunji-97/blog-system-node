@@ -82,4 +82,28 @@ describe('InMemoryRefreshTokenRepository', () => {
     repository.clear();
     expect(await repository.findAllByTokenFamily(tokenA1.tokenFamily)).toHaveLength(0);
   });
+
+  it('revokeAllByMemberId는 대상 회원의 모든 토큰 패밀리만 폐기하고 타 회원 토큰은 유지한다', async () => {
+    const hashMember1DeviceA = RefreshTokenHash.create('a'.repeat(64));
+    const hashMember1DeviceB = RefreshTokenHash.create('b'.repeat(64));
+    const hashMember2DeviceA = RefreshTokenHash.create('c'.repeat(64));
+
+    const m1DeviceA = await repository.save(
+      RefreshToken.issue(1, hashMember1DeviceA, issuedAt, expiresAt),
+    );
+    const m1DeviceB = await repository.save(
+      RefreshToken.issue(1, hashMember1DeviceB, issuedAt, expiresAt),
+    );
+    const m2DeviceA = await repository.save(
+      RefreshToken.issue(2, hashMember2DeviceA, issuedAt, expiresAt),
+    );
+
+    const revokedCount = await repository.revokeAllByMemberId(1);
+    expect(revokedCount).toBe(2);
+    expect(await repository.revokeAllByMemberId(1)).toBe(0);
+
+    expect((await repository.findByTokenHash(m1DeviceA.tokenHash))?.revoked).toBe(true);
+    expect((await repository.findByTokenHash(m1DeviceB.tokenHash))?.revoked).toBe(true);
+    expect((await repository.findByTokenHash(m2DeviceA.tokenHash))?.revoked).toBe(false);
+  });
 });

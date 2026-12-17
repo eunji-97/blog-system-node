@@ -65,6 +65,13 @@ describe('PrismaRefreshTokenRepository (unit)', () => {
     expect(transaction).toHaveBeenCalledTimes(1);
 
     expect(await repository.revokeAllByTokenFamily(record1.tokenFamily)).toBe(2);
+
+    refreshTokenRecord.updateMany.mockResolvedValueOnce({ count: 3 });
+    expect(await repository.revokeAllByMemberId(7)).toBe(3);
+    expect(refreshTokenRecord.updateMany).toHaveBeenLastCalledWith({
+      where: { memberId: 7, revoked: false },
+      data: { revoked: true },
+    });
   });
 
   it('Prisma P2002 중복 해시 오류를 INVALID_REFRESH_TOKEN으로 변환하고 기타 오류는 전파한다', async () => {

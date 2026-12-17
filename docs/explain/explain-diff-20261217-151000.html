@@ -1,0 +1,2107 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Explain Diff — 3차 확장: 회원 닉네임 수정 · 비밀번호 수정 · 전 기기 토큰 일괄 폐기</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --bg-soft: #111c34;
+        --surface: #1e293b;
+        --surface-2: #263349;
+        --border: #334155;
+        --text: #e2e8f0;
+        --text-muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --green: #34d399;
+        --green-bg: rgba(52, 211, 153, 0.13);
+        --red: #f87171;
+        --red-bg: rgba(248, 113, 113, 0.14);
+        --amber: #fbbf24;
+        --amber-bg: rgba(251, 191, 36, 0.13);
+        --purple: #a78bfa;
+        --purple-bg: rgba(167, 139, 250, 0.14);
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard',
+          'Segoe UI', sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.72;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      /* Sticky Topbar */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(15, 23, 42, 0.94);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .topbar-inner {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        font-weight: 700;
+        font-size: 15px;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .brand-badge {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-family: var(--mono);
+      }
+
+      .nav-links {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .nav-links a {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+        padding: 6px 12px;
+        border-radius: 8px;
+        transition: background 0.15s, color 0.15s;
+      }
+
+      .nav-links a:hover,
+      .nav-links a.active {
+        background: var(--surface);
+        color: #f8fafc;
+        text-decoration: none;
+      }
+
+      .progress-meta {
+        font-size: 12px;
+        color: var(--text-muted);
+        font-family: var(--mono);
+      }
+
+      .progress-wrap {
+        width: 100%;
+        height: 3px;
+        background: var(--surface);
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--purple));
+        transition: width 0.1s linear;
+      }
+
+      /* Container */
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 36px 20px 88px;
+      }
+
+      .hero {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(167, 139, 250, 0.08));
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 32px;
+        margin-bottom: 36px;
+      }
+
+      .hero-eyebrow {
+        display: inline-block;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 4px 10px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+
+      .hero h1 {
+        margin: 0 0 12px;
+        font-size: 28px;
+        line-height: 1.3;
+        color: #f8fafc;
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 15px;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      .stat-card {
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+      }
+
+      .stat-value {
+        font-family: var(--mono);
+        font-size: 20px;
+        font-weight: 700;
+        color: #f8fafc;
+      }
+
+      .stat-value .plus {
+        color: var(--green);
+      }
+
+      .stat-value .minus {
+        color: var(--red);
+      }
+
+      .stat-sub {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+
+      /* Section Headings */
+      section.chapter {
+        margin-top: 52px;
+        scroll-margin-top: 84px;
+      }
+
+      .chapter-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .chapter-num {
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--bg);
+        background: var(--accent);
+        padding: 3px 10px;
+        border-radius: 8px;
+      }
+
+      .chapter-header h2 {
+        margin: 0;
+        font-size: 22px;
+        color: #f8fafc;
+      }
+
+      /* Cards & Callouts */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 24px;
+        margin-bottom: 18px;
+      }
+
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 17px;
+        color: #f8fafc;
+      }
+
+      .card p {
+        margin: 0 0 12px;
+      }
+
+      .card p:last-child {
+        margin-bottom: 0;
+      }
+
+      .pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0;
+      }
+
+      .pill {
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text);
+      }
+
+      .pill.accent {
+        border-color: rgba(56, 189, 248, 0.4);
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .pill.green {
+        border-color: rgba(52, 211, 153, 0.4);
+        background: var(--green-bg);
+        color: var(--green);
+      }
+
+      .pill.purple {
+        border-color: rgba(167, 139, 250, 0.4);
+        background: var(--purple-bg);
+        color: var(--purple);
+      }
+
+      .callout {
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-top: 14px;
+        border-left: 4px solid var(--accent);
+        background: rgba(56, 189, 248, 0.08);
+        font-size: 14px;
+      }
+
+      .callout.warn {
+        border-left-color: var(--amber);
+        background: var(--amber-bg);
+      }
+
+      .callout.sec {
+        border-left-color: var(--purple);
+        background: var(--purple-bg);
+      }
+
+      .callout.ok {
+        border-left-color: var(--green);
+        background: var(--green-bg);
+      }
+
+      .callout-title {
+        font-weight: 700;
+        color: #f8fafc;
+        margin-bottom: 4px;
+        font-size: 14px;
+      }
+
+      /* Tables */
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg-soft);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+
+      th,
+      td {
+        padding: 10px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--surface);
+        color: #f8fafc;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      code {
+        font-family: var(--mono);
+        font-size: 0.9em;
+        background: rgba(15, 23, 42, 0.75);
+        border: 1px solid rgba(51, 65, 85, 0.8);
+        padding: 1px 6px;
+        border-radius: 6px;
+        color: #e0f2fe;
+      }
+
+      .tag-new {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--green);
+        background: var(--green-bg);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      .tag-mod {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--amber);
+        background: var(--amber-bg);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      .diff-stat-plus {
+        font-family: var(--mono);
+        color: var(--green);
+        font-weight: 600;
+      }
+
+      .diff-stat-minus {
+        font-family: var(--mono);
+        color: var(--red);
+        font-weight: 600;
+      }
+
+      /* Intuition SVG container */
+      .diagram-box {
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        margin: 18px 0;
+        overflow-x: auto;
+      }
+
+      .diagram-caption {
+        font-size: 13px;
+        color: var(--text-muted);
+        margin-top: 10px;
+        text-align: center;
+      }
+
+      .idea-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 14px;
+        margin-top: 14px;
+      }
+
+      .idea-card {
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 18px;
+      }
+
+      .idea-card h4 {
+        margin: 0 0 8px;
+        font-size: 15px;
+        color: var(--accent);
+      }
+
+      .idea-card p {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text);
+      }
+
+      /* Diff Code Blocks */
+      .walkthrough-block {
+        scroll-margin-top: 84px;
+      }
+
+      .wt-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .wt-badge {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--purple);
+        background: var(--purple-bg);
+        border: 1px solid rgba(167, 139, 250, 0.35);
+        padding: 2px 10px;
+        border-radius: 999px;
+      }
+
+      .diff-block {
+        margin: 14px 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #0b1220;
+      }
+
+      .diff-file-header {
+        background: var(--surface-2);
+        padding: 7px 14px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: #cbd5e1;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .diff-pre {
+        margin: 0;
+        padding: 10px 0;
+        overflow-x: auto;
+        font-family: var(--mono);
+        font-size: 12.5px;
+        line-height: 1.55;
+      }
+
+      .dl {
+        display: block;
+        padding: 0 14px;
+        white-space: pre;
+      }
+
+      .dl-add {
+        background: var(--green-bg);
+        color: #a7f3d0;
+      }
+
+      .dl-del {
+        background: var(--red-bg);
+        color: #fecaca;
+      }
+
+      .dl-ctx {
+        color: #cbd5e1;
+      }
+
+      .dl-hunk {
+        color: var(--accent);
+        background: rgba(56, 189, 248, 0.08);
+      }
+
+      /* Quiz Section */
+      .quiz-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 24px;
+        margin-bottom: 18px;
+      }
+
+      .quiz-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .quiz-qnum {
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 3px 9px;
+        border-radius: 999px;
+      }
+
+      .quiz-perspective {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .quiz-question {
+        font-size: 16px;
+        font-weight: 600;
+        color: #f8fafc;
+        margin: 0 0 14px;
+      }
+
+      .options {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .option-label {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 11px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-soft);
+        cursor: pointer;
+        font-size: 14px;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      .option-label:hover {
+        border-color: var(--accent);
+        background: rgba(56, 189, 248, 0.06);
+      }
+
+      .option-label input[type='radio'] {
+        margin-top: 4px;
+        accent-color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .option-label.correct-choice {
+        border-color: var(--green);
+        background: var(--green-bg);
+      }
+
+      .option-label.wrong-choice {
+        border-color: var(--red);
+        background: var(--red-bg);
+      }
+
+      .quiz-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        font-family: var(--sans);
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 8px 16px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: opacity 0.15s, transform 0.05s;
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: #082f49;
+      }
+
+      .btn-secondary {
+        background: var(--surface-2);
+        color: var(--text);
+        border-color: var(--border);
+      }
+
+      .btn-large {
+        padding: 11px 22px;
+        font-size: 15px;
+      }
+
+      .feedback {
+        display: none;
+        margin-top: 14px;
+        padding: 13px 16px;
+        border-radius: 10px;
+        font-size: 14px;
+        border: 1px solid var(--border);
+      }
+
+      .feedback.show {
+        display: block;
+      }
+
+      .feedback.ok {
+        background: var(--green-bg);
+        border-color: rgba(52, 211, 153, 0.45);
+      }
+
+      .feedback.ng {
+        background: var(--red-bg);
+        border-color: rgba(248, 113, 113, 0.45);
+      }
+
+      .feedback-title {
+        font-weight: 700;
+        margin-bottom: 4px;
+        color: #f8fafc;
+      }
+
+      .feedback-link {
+        display: inline-block;
+        margin-top: 6px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      /* PR Gate Banner */
+      .gate-controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 22px 0 18px;
+      }
+
+      .gate-banner {
+        display: none;
+        border-radius: 14px;
+        padding: 22px 24px;
+        border: 2px solid var(--border);
+        margin-top: 12px;
+      }
+
+      .gate-banner.show {
+        display: block;
+      }
+
+      .gate-banner.pass {
+        background: rgba(52, 211, 153, 0.12);
+        border-color: var(--green);
+      }
+
+      .gate-banner.hold {
+        background: rgba(248, 113, 113, 0.12);
+        border-color: var(--red);
+      }
+
+      .gate-status {
+        font-family: var(--mono);
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin-bottom: 6px;
+      }
+
+      .gate-banner.pass .gate-status {
+        color: var(--green);
+      }
+
+      .gate-banner.hold .gate-status {
+        color: var(--red);
+      }
+
+      .gate-banner h3 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        color: #f8fafc;
+      }
+
+      .review-list {
+        margin: 12px 0 0;
+        padding-left: 20px;
+      }
+
+      .review-list li {
+        margin-bottom: 6px;
+      }
+
+      footer {
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--text-muted);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span>Explain Diff</span>
+          <span class="brand-badge">3차 확장 · Phase 0–4</span>
+        </div>
+        <nav class="nav-links" aria-label="문서 목차">
+          <a href="#context" data-nav="context">1. 맥락</a>
+          <a href="#intuition" data-nav="intuition">2. 직관</a>
+          <a href="#walkthrough" data-nav="walkthrough">3. 해설</a>
+          <a href="#quiz" data-nav="quiz">4. PR 게이트 퀴즈</a>
+        </nav>
+        <div class="progress-meta" id="progress-meta">읽기 0% · 퀴즈 0/5</div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero">
+        <span class="hero-eyebrow">blog-system-node · Working Tree Diff (after 01028b7)</span>
+        <h1>회원 닉네임 수정 · 비밀번호 수정 · 전 기기 리프레시 토큰 일괄 폐기</h1>
+        <p>
+          인증된 회원이 자신의 닉네임과 비밀번호를 안전하게 수정하도록 2개의 보호 API를 추가하고,
+          비밀번호 수정 시 순환 의존 없이 단일 데이터베이스 트랜잭션 안에서 해당 회원의 모든 기기
+          리프레시 토큰을 일괄 폐기하도록 구현한 3차 확장 변경분 학습 문서입니다.
+        </p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">변경 파일 수</div>
+            <div class="stat-value">39 files</div>
+            <div class="stat-sub">수정 27 · 신규 12</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">코드 증감 (Working Tree)</div>
+            <div class="stat-value">
+              <span class="plus">+1,900</span> / <span class="minus">-55</span>
+            </div>
+            <div class="stat-sub">tracked +1,098/-55 · new +802</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">자동화 테스트</div>
+            <div class="stat-value">240 + 9</div>
+            <div class="stat-sub">단위·API·E2E 240 · MySQL 9</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Stryker 변이 점수</div>
+            <div class="stat-value" style="color: var(--green)">100.00%</div>
+            <div class="stat-sub">266 killed · 0 survived</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">아키텍처 경계</div>
+            <div class="stat-value" style="color: var(--green)">0 violations</div>
+            <div class="stat-sub">61 modules · 163 deps</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           SECTION 1: CONTEXT
+           ========================================================= -->
+      <section class="chapter" id="context">
+        <div class="chapter-header">
+          <span class="chapter-num">01</span>
+          <h2>맥락 (Context)</h2>
+        </div>
+
+        <div class="card">
+          <h3>해결하려는 문제와 배경</h3>
+          <p>
+            1차 MVP와 2차 확장(커밋 <code>01028b7</code>)에서 시스템은 회원 가입, 로그인, 내 정보
+            조회, 리프레시 토큰 회전·재사용 탐지·로그아웃을 완성했습니다. 그러나 인증된 회원이
+            자신의 <strong>닉네임을 수정</strong>하거나, 계정 탈취 의심 상황에서
+            <strong>비밀번호를 수정</strong>하는 기능이 없었습니다.
+          </p>
+          <p>
+            특히 비밀번호 수정은 단순한 <code>UPDATE members SET password_hash = ...</code>로
+            끝나지 않습니다. 공격자가 이미 탈취한 다른 기기의 리프레시 토큰이 살아 있다면 비밀번호를
+            바꾸어도 공격자가 새 액세스 토큰을 계속 발급받을 수 있습니다. 따라서 시스템은
+            비밀번호 해시 갱신과 <strong>해당 회원의 모든 토큰 패밀리(다중 기기) 일괄 폐기</strong>를
+            <strong>단일 DB 트랜잭션 안에서 원자적으로</strong> 처리해야 합니다.
+          </p>
+          <div class="pill-row">
+            <span class="pill accent">R21–R24 (docs/domain/03-member-profile.md)</span>
+            <span class="pill green">AC34–AC46 (docs/spec/03-member-profile.md)</span>
+            <span class="pill purple"
+              >ADR-0007 (docs/adr/0007-member-profile-update-and-event-revocation.md)</span
+            >
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>추가된 API와 핵심 인수 조건 요약</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>기능</th>
+                  <th>엔드포인트</th>
+                  <th>인증</th>
+                  <th>정상 응답</th>
+                  <th>주요 규칙 · 인수 조건</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>닉네임 수정</td>
+                  <td><code>PATCH /api/v1/members/me/nickname</code></td>
+                  <td>Bearer JWT 필수</td>
+                  <td><code>200 OK</code> (<code>id</code>, <code>email</code>, <code>nickname</code>)</td>
+                  <td>
+                    완성형 한글·숫자 2–20자(<code>R10</code>, <code>R11</code>), 본인 동일 닉네임 멱등
+                    반환(<code>AC35</code>), 타 회원 중복 <code>409 DUPLICATE_NICKNAME</code>(<code>AC36</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <td>비밀번호 수정</td>
+                  <td><code>PATCH /api/v1/members/me/password</code></td>
+                  <td>Bearer JWT 필수</td>
+                  <td><code>204 No Content</code> (본문 없음)</td>
+                  <td>
+                    현재 비밀번호 일치 검증 <code>400 INVALID_CURRENT_PASSWORD</code>(<code>AC41</code>),
+                    동일 비밀번호 재사용 거절 <code>400 SAME_AS_CURRENT_PASSWORD</code>(<code>AC42</code>),
+                    전 기기 리프레시 토큰 단일 트랜잭션 일괄 폐기(<code>R24</code>, <code>AC40</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <td>보안 · 무상태 공통</td>
+                  <td>전 엔드포인트</td>
+                  <td>Stateless JWT</td>
+                  <td><code>Set-Cookie</code> 미생성</td>
+                  <td>
+                    응답 본문·Pino 로그·<code>toString()</code>·<code>toJSON()</code>에
+                    <code>currentRawPassword</code>, <code>newRawPassword</code>,
+                    <code>PasswordHash</code> 비노출(<code>AC46</code>)
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>변경된 파일 목록 (39 files · +1,900 / -55)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>구분</th>
+                  <th>파일 경로</th>
+                  <th>상태</th>
+                  <th>증감</th>
+                  <th>핵심 역할</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>도메인</td>
+                  <td><code>src/member/domain/Member.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+24</span> <span class="diff-stat-minus">-4</span></td>
+                  <td><code>changeNickname()</code>, <code>changePassword()</code> 상태 변경 메서드</td>
+                </tr>
+                <tr>
+                  <td>도메인</td>
+                  <td><code>src/member/domain/MemberErrorCode.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+6</span></td>
+                  <td><code>INVALID_CURRENT_PASSWORD</code>, <code>SAME_AS_CURRENT_PASSWORD</code> 추가</td>
+                </tr>
+                <tr>
+                  <td>도메인</td>
+                  <td><code>src/auth/domain/RefreshTokenRepository.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+1</span></td>
+                  <td><code>revokeAllByMemberId(memberId)</code> 포트 메서드 추가</td>
+                </tr>
+                <tr>
+                  <td>공통 · 트랜잭션</td>
+                  <td><code>src/common/application/TransactionManager.ts</code></td>
+                  <td><span class="tag-new">NEW</span></td>
+                  <td><span class="diff-stat-plus">+9</span></td>
+                  <td><code>TransactionManager</code> 포트 및 테스트용 <code>NoopTransactionManager</code></td>
+                </tr>
+                <tr>
+                  <td>공통 · 트랜잭션</td>
+                  <td><code>src/common/infrastructure/PrismaTransactionManager.ts</code></td>
+                  <td><span class="tag-new">NEW</span></td>
+                  <td><span class="diff-stat-plus">+30</span></td>
+                  <td><code>AsyncLocalStorage</code> 기반 <code>Prisma.TransactionClient</code> 전파</td>
+                </tr>
+                <tr>
+                  <td>공통 · 로거</td>
+                  <td><code>src/common/infrastructure/logger.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+4</span></td>
+                  <td>Pino <code>redact</code>에 <code>currentRawPassword</code>, <code>newRawPassword</code> 추가</td>
+                </tr>
+                <tr>
+                  <td>앱 · 이벤트</td>
+                  <td><code>src/member/application/MemberPasswordChangedEvent.ts</code></td>
+                  <td><span class="tag-new">NEW</span></td>
+                  <td><span class="diff-stat-plus">+7</span></td>
+                  <td>비밀번호 변경 이벤트와 발행 포트 정의 (DIP)</td>
+                </tr>
+                <tr>
+                  <td>앱 · 이벤트</td>
+                  <td><code>src/auth/application/RefreshTokenRevocationEventListener.ts</code></td>
+                  <td><span class="tag-new">NEW</span></td>
+                  <td><span class="diff-stat-plus">+21</span></td>
+                  <td>이벤트 수신 시 대상 회원의 전 기기 리프레시 토큰 일괄 폐기</td>
+                </tr>
+                <tr>
+                  <td>앱 · 서비스</td>
+                  <td><code>src/member/application/MemberService.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+71</span> <span class="diff-stat-minus">-2</span></td>
+                  <td><code>changeNickname()</code>, <code>changePassword()</code> 유스케이스</td>
+                </tr>
+                <tr>
+                  <td>저장소</td>
+                  <td><code>src/member/infrastructure/PrismaMemberRepository.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+18</span> <span class="diff-stat-minus">-6</span></td>
+                  <td><code>save()</code> <code>create</code>/<code>update</code> 분기 + <code>resolvePrismaClient()</code> 적용</td>
+                </tr>
+                <tr>
+                  <td>저장소</td>
+                  <td><code>src/auth/infrastructure/PrismaRefreshTokenRepository.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+34</span> <span class="diff-stat-minus">-15</span></td>
+                  <td><code>revokeAllByMemberId()</code> + 활성 트랜잭션 공유(<code>resolvePrismaClient</code> / <code>rotate</code>)</td>
+                </tr>
+                <tr>
+                  <td>저장소</td>
+                  <td><code>src/auth/infrastructure/InMemoryRefreshTokenRepository.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+11</span></td>
+                  <td>인메모리 <code>revokeAllByMemberId()</code> 구현</td>
+                </tr>
+                <tr>
+                  <td>웹 · 조립</td>
+                  <td><code>src/member/web/{memberSchemas,MemberController,memberRouter}.ts</code>, <code>src/server.ts</code></td>
+                  <td><span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+73</span> <span class="diff-stat-minus">-16</span></td>
+                  <td>Zod 스키마·컨트롤러·라우터 등록 및 조합 루트 의존성 주입</td>
+                </tr>
+                <tr>
+                  <td>테스트 (17 files)</td>
+                  <td><code>tests/**</code> (신규 4, 수정 13)</td>
+                  <td><span class="tag-mod">MOD</span> / <span class="tag-new">NEW</span></td>
+                  <td><span class="diff-stat-plus">+1,231</span> <span class="diff-stat-minus">-12</span></td>
+                  <td>단위, API 통합(<code>MemberProfile.api.test.ts</code>), 다중 기기 E2E, MySQL 트랜잭션 롤백 테스트</td>
+                </tr>
+                <tr>
+                  <td>문서 (6 files)</td>
+                  <td><code>docs/{domain,spec,adr,plan,journal}/</code>, <code>README.md</code></td>
+                  <td><span class="tag-mod">MOD</span> / <span class="tag-new">NEW</span></td>
+                  <td><span class="diff-stat-plus">+362</span></td>
+                  <td>3차 확장 도메인·명세·ADR-0007·계획·작업일지·README 동기화</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SECTION 2: INTUITION
+           ========================================================= -->
+      <section class="chapter" id="intuition">
+        <div class="chapter-header">
+          <span class="chapter-num">02</span>
+          <h2>직관 (Intuition)</h2>
+        </div>
+
+        <div class="card">
+          <h3>한눈에 보는 3가지 핵심 설계 아이디어</h3>
+          <div class="idea-grid">
+            <div class="idea-card">
+              <h4>1. 엔드포인트와 상태 코드 분리</h4>
+              <p>
+                일반 프로필 수정(<code>PATCH /me/nickname</code>, <code>200 OK</code>)과 보안 민감
+                수정(<code>PATCH /me/password</code>, <code>204 No Content</code>)을 분리했습니다.
+                현재 비밀번호 불일치는 인증 토큰 만료(<code>401</code>)와 혼동되지 않도록
+                <code>400 INVALID_CURRENT_PASSWORD</code>로 응답합니다.
+              </p>
+            </div>
+            <div class="idea-card">
+              <h4>2. 의존성 역전(DIP)으로 순환 의존 0건</h4>
+              <p>
+                <code>auth</code>가 이미 <code>member</code>에 의존하므로 <code>MemberService</code>가
+                <code>RefreshTokenRepository</code>를 직접 호출하면 순환 의존이 발생합니다. 대신
+                <code>member</code>가 이벤트 발행 인터페이스만 정의하고 <code>auth</code> 리스너가
+                이를 구현해 <code>auth → member</code> 단방향 의존을 유지합니다.
+              </p>
+            </div>
+            <div class="idea-card">
+              <h4>3. AsyncLocalStorage 트랜잭션 전파</h4>
+              <p>
+                Spring의 <code>ThreadLocal</code> 기반 <code>@Transactional</code>처럼,
+                Node.js 표준 <code>AsyncLocalStorage</code>에 활성
+                <code>Prisma.TransactionClient</code>를 담아 비동기 호출 트리 전체로 전파합니다.
+                저장소 메서드에 <code>tx</code> 인자를 추가하지 않고도 두 슬라이스가 같은 DB
+                트랜잭션을 공유합니다.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <svg
+            viewBox="0 0 980 390"
+            width="100%"
+            height="auto"
+            role="img"
+            aria-label="변경 전후 아키텍처 및 AsyncLocalStorage 트랜잭션 흐름도"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <marker
+                id="arrow-blue"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker
+                id="arrow-purple"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+              </marker>
+              <marker
+                id="arrow-green"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+              </marker>
+              <marker
+                id="arrow-muted"
+                viewBox="0 0 10 10"
+                refX="8"
+                refY="5"
+                markerWidth="7"
+                markerHeight="7"
+                orient="auto-start-reverse"
+              >
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
+              </marker>
+            </defs>
+
+            <!-- BEFORE PANEL -->
+            <rect
+              x="16"
+              y="14"
+              width="270"
+              height="360"
+              rx="12"
+              fill="#111c34"
+              stroke="#334155"
+              stroke-width="1.5"
+            />
+            <text x="34" y="42" fill="#94a3b8" font-size="13" font-weight="700" font-family="monospace">
+              BEFORE (2차 확장)
+            </text>
+
+            <rect x="38" y="66" width="226" height="58" rx="9" fill="#1e293b" stroke="#475569" />
+            <text x="52" y="90" fill="#f8fafc" font-size="13" font-weight="700">MemberService</text>
+            <text x="52" y="110" fill="#94a3b8" font-size="11.5">register(), findById()만 지원</text>
+
+            <rect x="38" y="158" width="226" height="54" rx="9" fill="#1e293b" stroke="#475569" />
+            <text x="52" y="180" fill="#f8fafc" font-size="12.5" font-weight="700">
+              PrismaMemberRepository
+            </text>
+            <text x="52" y="199" fill="#94a3b8" font-size="11">save() = create 전용 (update 없음)</text>
+
+            <rect x="38" y="252" width="226" height="96" rx="9" fill="#1e293b" stroke="#475569" />
+            <text x="52" y="276" fill="#f8fafc" font-size="12.5" font-weight="700">AuthService</text>
+            <text x="52" y="295" fill="#94a3b8" font-size="11">
+              • 단일 tokenFamily 단위만 폐기
+            </text>
+            <text x="52" y="313" fill="#94a3b8" font-size="11">
+              • 슬라이스 간 트랜잭션 전파 없음
+            </text>
+            <text x="52" y="331" fill="#f87171" font-size="11">
+              • member → auth 호출 시 순환 의존
+            </text>
+
+            <line
+              x1="151"
+              y1="124"
+              x2="151"
+              y2="154"
+              stroke="#94a3b8"
+              stroke-width="1.5"
+              marker-end="url(#arrow-muted)"
+            />
+
+            <!-- AFTER PANEL -->
+            <rect
+              x="306"
+              y="14"
+              width="658"
+              height="360"
+              rx="12"
+              fill="#111c34"
+              stroke="#38bdf8"
+              stroke-width="1.5"
+            />
+            <text x="326" y="42" fill="#38bdf8" font-size="13" font-weight="700" font-family="monospace">
+              AFTER (3차 확장 — 비밀번호 수정 단일 트랜잭션 + 이벤트 폐기 흐름)
+            </text>
+
+            <!-- Transaction boundary box -->
+            <rect
+              x="324"
+              y="58"
+              width="622"
+              height="226"
+              rx="10"
+              fill="rgba(52, 211, 153, 0.06)"
+              stroke="#34d399"
+              stroke-width="1.5"
+              stroke-dasharray="6 4"
+            />
+            <text x="340" y="79" fill="#34d399" font-size="11.5" font-weight="700" font-family="monospace">
+              PrismaTransactionManager.runInTransaction() — AsyncLocalStorage&lt;Prisma.TransactionClient&gt; 활성 구간
+            </text>
+
+            <!-- MemberService -->
+            <rect x="340" y="96" width="215" height="74" rx="9" fill="#1e293b" stroke="#38bdf8" />
+            <text x="354" y="118" fill="#f8fafc" font-size="13" font-weight="700">
+              MemberService (member)
+            </text>
+            <text x="354" y="137" fill="#cbd5e1" font-size="11.5">1. member.changePassword()</text>
+            <text x="354" y="154" fill="#cbd5e1" font-size="11.5">2. publish({ memberId }) await</text>
+
+            <!-- Publisher Interface -->
+            <rect
+              x="592"
+              y="96"
+              width="158"
+              height="74"
+              rx="9"
+              fill="#1e293b"
+              stroke="#a78bfa"
+              stroke-dasharray="4 3"
+            />
+            <text x="604" y="117" fill="#a78bfa" font-size="11" font-family="monospace">
+              &lt;&lt;interface&gt;&gt;
+            </text>
+            <text x="604" y="135" fill="#f8fafc" font-size="11.5" font-weight="700">
+              MemberPassword
+            </text>
+            <text x="604" y="151" fill="#f8fafc" font-size="11.5" font-weight="700">
+              ChangedEventPublisher
+            </text>
+
+            <!-- Listener -->
+            <rect x="780" y="96" width="150" height="74" rx="9" fill="#1e293b" stroke="#a78bfa" />
+            <text x="792" y="117" fill="#a78bfa" font-size="11" font-family="monospace">auth/application</text>
+            <text x="792" y="135" fill="#f8fafc" font-size="11.5" font-weight="700">
+              RefreshTokenRevocation
+            </text>
+            <text x="792" y="151" fill="#f8fafc" font-size="11.5" font-weight="700">
+              EventListener
+            </text>
+
+            <!-- MemberRepo -->
+            <rect x="340" y="204" width="248" height="62" rx="9" fill="#1e293b" stroke="#34d399" />
+            <text x="354" y="226" fill="#f8fafc" font-size="12.5" font-weight="700">
+              PrismaMemberRepository
+            </text>
+            <text x="354" y="246" fill="#a7f3d0" font-size="11" font-family="monospace">
+              resolvePrismaClient() → tx.member.update
+            </text>
+
+            <!-- RefreshTokenRepo -->
+            <rect x="652" y="204" width="278" height="62" rx="9" fill="#1e293b" stroke="#34d399" />
+            <text x="666" y="226" fill="#f8fafc" font-size="12.5" font-weight="700">
+              PrismaRefreshTokenRepository
+            </text>
+            <text x="666" y="246" fill="#a7f3d0" font-size="11" font-family="monospace">
+              resolvePrismaClient() → revokeAllByMemberId
+            </text>
+
+            <!-- MySQL DB -->
+            <rect x="445" y="302" width="380" height="54" rx="10" fill="#0b1220" stroke="#34d399" stroke-width="1.5" />
+            <text x="470" y="325" fill="#34d399" font-size="13" font-weight="700">
+              MySQL 8.4 — 단일 prisma.$transaction(tx)
+            </text>
+            <text x="470" y="344" fill="#cbd5e1" font-size="11.5">
+              둘 다 성공 시 원자적 COMMIT · 어느 한쪽 실패 시 전체 ROLLBACK
+            </text>
+
+            <!-- Arrows -->
+            <line
+              x1="555"
+              y1="133"
+              x2="588"
+              y2="133"
+              stroke="#38bdf8"
+              stroke-width="1.8"
+              marker-end="url(#arrow-blue)"
+            />
+            <line
+              x1="780"
+              y1="133"
+              x2="754"
+              y2="133"
+              stroke="#a78bfa"
+              stroke-width="1.8"
+              stroke-dasharray="4 3"
+              marker-end="url(#arrow-purple)"
+            />
+            <text x="752" y="90" fill="#a78bfa" font-size="10.5" font-family="monospace">implements</text>
+
+            <line
+              x1="448"
+              y1="170"
+              x2="448"
+              y2="200"
+              stroke="#38bdf8"
+              stroke-width="1.8"
+              marker-end="url(#arrow-blue)"
+            />
+            <line
+              x1="855"
+              y1="170"
+              x2="855"
+              y2="200"
+              stroke="#a78bfa"
+              stroke-width="1.8"
+              marker-end="url(#arrow-purple)"
+            />
+            <line
+              x1="464"
+              y1="266"
+              x2="560"
+              y2="299"
+              stroke="#34d399"
+              stroke-width="1.8"
+              marker-end="url(#arrow-green)"
+            />
+            <line
+              x1="790"
+              y1="266"
+              x2="700"
+              y2="299"
+              stroke="#34d399"
+              stroke-width="1.8"
+              marker-end="url(#arrow-green)"
+            />
+          </svg>
+          <div class="diagram-caption">
+            <strong>핵심 포인트:</strong> <code>auth</code> 리스너가 <code>member</code>의
+            인터페이스를 구현(점선 화살표)하므로 의존 방향은 <code>auth → member</code> 단방향이고,
+            실행 시점에는 <code>AsyncLocalStorage</code>가 두 저장소를 하나의 MySQL 트랜잭션으로
+            묶습니다.
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SECTION 3: WALKTHROUGH
+           ========================================================= -->
+      <section class="chapter" id="walkthrough">
+        <div class="chapter-header">
+          <span class="chapter-num">03</span>
+          <h2>해설 (Walkthrough)</h2>
+        </div>
+
+        <!-- WT-1 -->
+        <article class="card walkthrough-block" id="wt-1">
+          <div class="wt-header">
+            <h3>3.1 도메인 엔티티 상태 변경과 오류 코드 분리</h3>
+            <span class="wt-badge">#wt-1 · Domain Layer</span>
+          </div>
+          <p>
+            <code>Member</code> 엔티티는 기존에 생성 후 불변(<code>readonly</code>)이었으나,
+            닉네임 수정과 비밀번호 수정이라는 도메인 행위를 수용하기 위해
+            <code>_passwordHash</code>, <code>_nickname</code> private backing field와
+            읽기 전용 getter를 도입했습니다. 외부에서는 여전히 직접 대입할 수 없고, 반드시
+            도메인 검증을 통과한 값 객체(<code>Nickname</code>, <code>PasswordHash</code>)를
+            받는 <code>changeNickname()</code>과 <code>changePassword()</code>를 통해서만
+            상태를 변경합니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/member/domain/Member.ts</span>
+              <span>+24 / -4</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-ctx"> export class Member {</span>
+<span class="dl dl-ctx">   public readonly id: number | null;</span>
+<span class="dl dl-ctx">   public readonly email: Email;</span>
+<span class="dl dl-del">-  public readonly passwordHash: PasswordHash;</span>
+<span class="dl dl-del">-  public readonly nickname: Nickname;</span>
+<span class="dl dl-add">+  private _passwordHash: PasswordHash;</span>
+<span class="dl dl-add">+  private _nickname: Nickname;</span>
+<span class="dl dl-hunk">@@ -50,6 +54,14 @@ export class Member {</span>
+<span class="dl dl-add">+  public changeNickname(newNickname: Nickname): void {</span>
+<span class="dl dl-add">+    this._nickname = newNickname;</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+  public changePassword(newPasswordHash: PasswordHash): void {</span>
+<span class="dl dl-add">+    this._passwordHash = newPasswordHash;</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-ctx">   public toString(): string {</span>
+<span class="dl dl-add">+    return `Member(id=${String(this.id)}, email=${this.email.value}, nickname=${this._nickname.value})`;</span>
+<span class="dl dl-ctx">   }</span></pre>
+          </div>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/member/domain/MemberErrorCode.ts</span>
+              <span>+6 / -0</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+  INVALID_CURRENT_PASSWORD: 'INVALID_CURRENT_PASSWORD',</span>
+<span class="dl dl-add">+  SAME_AS_CURRENT_PASSWORD: 'SAME_AS_CURRENT_PASSWORD',</span>
+<span class="dl dl-ctx"> ...</span>
+<span class="dl dl-add">+  [MemberErrorCode.INVALID_CURRENT_PASSWORD]: ErrorCategory.INVALID_INPUT,</span>
+<span class="dl dl-add">+  [MemberErrorCode.SAME_AS_CURRENT_PASSWORD]: ErrorCategory.INVALID_INPUT,</span></pre>
+          </div>
+
+          <div class="callout warn">
+            <div class="callout-title">설계 트레이드오프 (ADR-0007): 왜 401이 아니라 400인가?</div>
+            인증된 보호 경로에서 <code>401 Unauthorized</code>는 <strong>액세스 토큰 만료·무효</strong>를
+            뜻합니다. 현재 비밀번호 입력 오타에 <code>401</code>을 반환하면 프론트엔드 HTTP
+            인터셉터가 토큰 만료로 오인해 불필요한 토큰 재발급이나 강제 로그아웃을 일으킬 수 있습니다.
+            따라서 <code>ErrorCategory.INVALID_INPUT</code>(HTTP <code>400 Bad Request</code>)으로
+            매핑했습니다.
+          </div>
+        </article>
+
+        <!-- WT-2 -->
+        <article class="card walkthrough-block" id="wt-2">
+          <div class="wt-header">
+            <h3>3.2 AsyncLocalStorage 기반 트랜잭션 전파와 저장소 확장</h3>
+            <span class="wt-badge">#wt-2 · Transaction &amp; Persistence</span>
+          </div>
+          <p>
+            <code>src/common/application/TransactionManager.ts</code>는 애플리케이션 계층이
+            Prisma에 직접 의존하지 않도록 <code>runInTransaction&lt;T&gt;(work)</code> 포트만
+            노출합니다. 실제 인프라 구현체인 <code>PrismaTransactionManager</code>는
+            <code>node:async_hooks</code>의 <code>AsyncLocalStorage</code>에
+            <code>prisma.$transaction</code>이 넘겨준 <code>tx</code> 클라이언트를 바인딩합니다.
+            이미 활성 트랜잭션이 있으면 중첩 트랜잭션을 열지 않고 현재 컨텍스트에 합류합니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/common/infrastructure/PrismaTransactionManager.ts (NEW)</span>
+              <span>+30</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+const transactionStorage = new AsyncLocalStorage&lt;Prisma.TransactionClient&gt;();</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+export function getActiveTransactionClient(): Prisma.TransactionClient | undefined {</span>
+<span class="dl dl-add">+  return transactionStorage.getStore();</span>
+<span class="dl dl-add">+}</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+export function resolvePrismaClient(prisma: PrismaClient): PrismaClientLike {</span>
+<span class="dl dl-add">+  return transactionStorage.getStore() ?? prisma;</span>
+<span class="dl dl-add">+}</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+export class PrismaTransactionManager implements TransactionManager {</span>
+<span class="dl dl-add">+  public runInTransaction&lt;T&gt;(work: () =&gt; Promise&lt;T&gt;): Promise&lt;T&gt; {</span>
+<span class="dl dl-add">+    if (transactionStorage.getStore() !== undefined) {</span>
+<span class="dl dl-add">+      return work();</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    return this.prisma.$transaction((tx) =&gt; transactionStorage.run(tx, work));</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+}</span></pre>
+          </div>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/member/infrastructure/PrismaMemberRepository.ts</span>
+              <span>+18 / -6</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-ctx">   public async save(member: Member): Promise&lt;Member&gt; {</span>
+<span class="dl dl-add">+    const client = resolvePrismaClient(this.prisma);</span>
+<span class="dl dl-ctx">     try {</span>
+<span class="dl dl-add">+      if (member.id === null) {</span>
+<span class="dl dl-add">+        const record = await client.memberRecord.create({ ... });</span>
+<span class="dl dl-add">+        return toDomain(record);</span>
+<span class="dl dl-add">+      }</span>
+<span class="dl dl-add">+      const record = await client.memberRecord.update({</span>
+<span class="dl dl-add">+        where: { id: member.id },</span>
+<span class="dl dl-add">+        data: {</span>
+<span class="dl dl-add">+          email: member.email.value,</span>
+<span class="dl dl-add">+          passwordHash: member.passwordHash.value,</span>
+<span class="dl dl-add">+          nickname: member.nickname.value,</span>
+<span class="dl dl-add">+        },</span>
+<span class="dl dl-add">+      });</span>
+<span class="dl dl-ctx">       return toDomain(record);</span>
+<span class="dl dl-ctx">     } catch (error) {</span>
+<span class="dl dl-ctx">       mapUniqueConstraintError(error);</span>
+<span class="dl dl-ctx">     }</span></pre>
+          </div>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/auth/infrastructure/PrismaRefreshTokenRepository.ts</span>
+              <span>+34 / -15</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+      const activeTx = getActiveTransactionClient();</span>
+<span class="dl dl-add">+      if (activeTx !== undefined) {</span>
+<span class="dl dl-add">+        await activeTx.refreshTokenRecord.update({ where: { id: revokedToken.id }, data: { revoked: true } });</span>
+<span class="dl dl-add">+        const created = await activeTx.refreshTokenRecord.create({ data: newData });</span>
+<span class="dl dl-add">+        return toDomain(created);</span>
+<span class="dl dl-add">+      }</span>
+<span class="dl dl-ctx">       const [, created] = await this.prisma.$transaction([ ... ]);</span>
+<span class="dl dl-hunk">@@ -106,4 +111,11 @@ export class PrismaRefreshTokenRepository</span>
+<span class="dl dl-add">+  public async revokeAllByMemberId(memberId: number): Promise&lt;number&gt; {</span>
+<span class="dl dl-add">+    const result = await resolvePrismaClient(this.prisma).refreshTokenRecord.updateMany({</span>
+<span class="dl dl-add">+      where: { memberId, revoked: false },</span>
+<span class="dl dl-add">+      data: { revoked: true },</span>
+<span class="dl dl-add">+    });</span>
+<span class="dl dl-add">+    return result.count;</span>
+<span class="dl dl-add">+  }</span></pre>
+          </div>
+
+          <div class="callout">
+            <div class="callout-title">엣지 케이스: <code>rotate()</code>의 활성 트랜잭션 분기와 <code>P2002</code> 매핑</div>
+            1) Prisma의 interactive transaction(<code>tx</code>) 안에서는 배치
+            <code>prisma.$transaction([...])</code>를 중첩 호출하면 바깥 트랜잭션과 별도 커넥션으로
+            분리됩니다. 그래서 <code>rotate()</code>는 <code>getActiveTransactionClient()</code>가
+            있을 때 <code>activeTx</code>로 순차 실행하도록 분기했습니다.<br />
+            2) 두 회원이 동시에 같은 닉네임으로 수정 요청을 보내 선행 <code>existsByNickname</code>을
+            통과하더라도, <code>save()</code>의 <code>update</code>에서 발생한 MySQL
+            <code>UNIQUE</code> 위반(<code>P2002</code>)을 <code>DUPLICATE_NICKNAME</code>으로
+            변환하여 <code>409 Conflict</code>를 일관되게 보장합니다.
+          </div>
+        </article>
+
+        <!-- WT-3 -->
+        <article class="card walkthrough-block" id="wt-3">
+          <div class="wt-header">
+            <h3>3.3 이벤트 기반 전 기기 토큰 일괄 폐기와 조합 루트 연결</h3>
+            <span class="wt-badge">#wt-3 · Cross-Slice Event (DIP)</span>
+          </div>
+          <p>
+            비밀번호 변경 완료 시 실행해야 할 리프레시 토큰 일괄 폐기를
+            <code>MemberPasswordChangedEvent</code>와
+            <code>MemberPasswordChangedEventPublisher</code> 포트로 추상화했습니다.
+            <code>auth/application</code>의 <code>RefreshTokenRevocationEventListener</code>가
+            이 포트를 구현하여 <code>publish(event)</code> 호출을 <code>handle(event)</code>로
+            동기 위임(<code>return this.handle(event)</code>)하고, 조합 루트인
+            <code>src/server.ts</code>에서 <code>MemberService</code>에 주입합니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/member/application/MemberPasswordChangedEvent.ts (NEW)</span>
+              <span>+7</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+export interface MemberPasswordChangedEvent {</span>
+<span class="dl dl-add">+  readonly memberId: number;</span>
+<span class="dl dl-add">+}</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+export interface MemberPasswordChangedEventPublisher {</span>
+<span class="dl dl-add">+  publish(event: MemberPasswordChangedEvent): Promise&lt;void&gt;;</span>
+<span class="dl dl-add">+}</span></pre>
+          </div>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/auth/application/RefreshTokenRevocationEventListener.ts (NEW)</span>
+              <span>+21</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+export class RefreshTokenRevocationEventListener implements MemberPasswordChangedEventPublisher {</span>
+<span class="dl dl-add">+  private readonly refreshTokenRepository: RefreshTokenRepository;</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+  public constructor(refreshTokenRepository: RefreshTokenRepository) {</span>
+<span class="dl dl-add">+    this.refreshTokenRepository = refreshTokenRepository;</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+  public publish(event: MemberPasswordChangedEvent): Promise&lt;void&gt; {</span>
+<span class="dl dl-add">+    return this.handle(event);</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+  public async handle(event: MemberPasswordChangedEvent): Promise&lt;void&gt; {</span>
+<span class="dl dl-add">+    await this.refreshTokenRepository.revokeAllByMemberId(event.memberId);</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+}</span></pre>
+          </div>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/server.ts</span>
+              <span>+11 / -2</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-ctx"> const prisma = createPrismaClient();</span>
+<span class="dl dl-add">+const transactionManager = new PrismaTransactionManager(prisma);</span>
+<span class="dl dl-ctx"> const memberRepository = new PrismaMemberRepository(prisma);</span>
+<span class="dl dl-ctx"> const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);</span>
+<span class="dl dl-add">+const passwordChangedEventPublisher = new RefreshTokenRevocationEventListener(</span>
+<span class="dl dl-add">+  refreshTokenRepository,</span>
+<span class="dl dl-add">+);</span>
+<span class="dl dl-del">-const memberService = new MemberService(memberRepository, passwordHasher);</span>
+<span class="dl dl-add">+const memberService = new MemberService(</span>
+<span class="dl dl-add">+  memberRepository,</span>
+<span class="dl dl-add">+  passwordHasher,</span>
+<span class="dl dl-add">+  transactionManager,</span>
+<span class="dl dl-add">+  passwordChangedEventPublisher,</span>
+<span class="dl dl-add">+);</span></pre>
+          </div>
+
+          <div class="callout sec">
+            <div class="callout-title">왜 비동기 <code>EventEmitter</code>(fire-and-forget)를 탈락시켰는가?</div>
+            <code>EventEmitter.emit()</code>으로 비동기 발행하면 비밀번호 갱신 트랜잭션이 먼저
+            커밋된 뒤 리스너가 실패할 수 있습니다. 이 경우 탈취된 기기의 리프레시 토큰이 활성
+            상태로 남는 보안 결함이 생깁니다. 반대로 <code>return this.handle(event)</code>로
+            동기 <code>await</code> 체인을 유지하면 트랜잭션 안에서 실패 시 비밀번호 갱신까지 함께
+            롤백됩니다. 향후 MSA 분리 시에는 Transactional Outbox 패턴으로 확장합니다(<code>ADR-0007</code>).
+          </div>
+        </article>
+
+        <!-- WT-4 -->
+        <article class="card walkthrough-block" id="wt-4">
+          <div class="wt-header">
+            <h3>3.4 서비스 유스케이스: 닉네임 멱등성 &amp; 비밀번호 6단계 검증</h3>
+            <span class="wt-badge">#wt-4 · Application Layer</span>
+          </div>
+          <p>
+            <code>MemberService.changeNickname()</code>은 값 객체 검증 후 회원을 조회하고,
+            <strong>본인의 현재 닉네임과 동일하면 DB 중복 조회와 쓰기 없이 즉시 반환</strong>(<code>AC35</code>)합니다.
+            <code>MemberService.changePassword()</code>는 잘못된 입력에 BCrypt 비용을 낭비하지
+            않도록 검증 순서를 엄격히 설계했고, 마지막 저장과 이벤트 발행만 트랜잭션 경계 안에
+            배치해 DB 락 점유 시간(BCrypt 연산 제외)을 최소화했습니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/member/application/MemberService.ts</span>
+              <span>+71 / -2</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+  public async changeNickname(memberId: number, rawNickname: string): Promise&lt;MemberResult&gt; {</span>
+<span class="dl dl-add">+    const newNickname = Nickname.create(rawNickname);</span>
+<span class="dl dl-add">+    const member = await this.memberRepository.findById(memberId);</span>
+<span class="dl dl-add">+    if (member === null) {</span>
+<span class="dl dl-add">+      throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    if (member.nickname.equals(newNickname)) {</span>
+<span class="dl dl-add">+      return toMemberResult(member);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    if (await this.memberRepository.existsByNickname(newNickname)) {</span>
+<span class="dl dl-add">+      throw new MemberDomainException(MemberErrorCode.DUPLICATE_NICKNAME);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    member.changeNickname(newNickname);</span>
+<span class="dl dl-add">+    const updated = await this.memberRepository.save(member);</span>
+<span class="dl dl-add">+    return toMemberResult(updated);</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+  public async changePassword(</span>
+<span class="dl dl-add">+    memberId: number,</span>
+<span class="dl dl-add">+    currentRawPassword: string,</span>
+<span class="dl dl-add">+    newRawPasswordValue: string,</span>
+<span class="dl dl-add">+  ): Promise&lt;void&gt; {</span>
+<span class="dl dl-add">+    if (currentRawPassword.trim().length === 0) {</span>
+<span class="dl dl-add">+      throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    const newRawPassword = RawPassword.create(newRawPasswordValue);</span>
+<span class="dl dl-add">+    const member = await this.memberRepository.findById(memberId);</span>
+<span class="dl dl-add">+    if (member === null) {</span>
+<span class="dl dl-add">+      throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    const matchesCurrent = await this.passwordHasher.matches(currentRawPassword, member.passwordHash);</span>
+<span class="dl dl-add">+    if (!matchesCurrent) {</span>
+<span class="dl dl-add">+      throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    const sameAsCurrent = await this.passwordHasher.matches(newRawPassword.value, member.passwordHash);</span>
+<span class="dl dl-add">+    if (sameAsCurrent) {</span>
+<span class="dl dl-add">+      throw new MemberDomainException(MemberErrorCode.SAME_AS_CURRENT_PASSWORD);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    const newPasswordHash = await this.passwordHasher.hash(newRawPassword);</span>
+<span class="dl dl-add">+    await this.transactionManager.runInTransaction(async () =&gt; {</span>
+<span class="dl dl-add">+      member.changePassword(newPasswordHash);</span>
+<span class="dl dl-add">+      await this.memberRepository.save(member);</span>
+<span class="dl dl-add">+      await this.passwordChangedEventPublisher.publish({ memberId });</span>
+<span class="dl dl-add">+    });</span>
+<span class="dl dl-add">+  }</span></pre>
+          </div>
+
+          <div class="callout ok">
+            <div class="callout-title">성능 포인트: BCrypt 해싱을 트랜잭션 바깥에서 수행</div>
+            <code>passwordHasher.hash(newRawPassword)</code>는 CPU 집약 연산(수십~수백 ms)입니다.
+            이를 <code>runInTransaction()</code> 호출 전에 끝내고 트랜잭션 안에서는
+            <code>UPDATE members</code>와 <code>UPDATE refresh_tokens</code>만 수행하여 MySQL
+            커넥션 풀과 행 락 점유 시간을 최소화했습니다.
+          </div>
+        </article>
+
+        <!-- WT-5 -->
+        <article class="card walkthrough-block" id="wt-5">
+          <div class="wt-header">
+            <h3>3.5 웹 경계(Zod v4 · Express 5)와 Pino 로그 마스킹</h3>
+            <span class="wt-badge">#wt-5 · Web &amp; Security</span>
+          </div>
+          <p>
+            <code>memberSchemas.ts</code>에서 <code>nicknameSchema</code>를 공통 추출해 가입과
+            닉네임 수정의 경계 검증 규칙을 단일 원천으로 맞췄고,
+            <code>changePasswordRequestSchema</code>로 빈 입력과 8–72자 길이를 2차 검증합니다.
+            <code>MemberController</code>는 <code>requireAuthenticatedMemberId()</code> 헬퍼로
+            인증 컨텍스트 추출 중복을 제거했으며, <code>logger.ts</code>의 <code>redact</code>에
+            <code>currentRawPassword</code>·<code>newRawPassword</code> 경로를 추가해 구조화
+            로그 유출을 차단했습니다(<code>AC46</code>).
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/member/web/memberRouter.ts &amp; src/common/infrastructure/logger.ts</span>
+              <span>+6 / -0</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-ctx">   if (authenticateJwt !== undefined) {</span>
+<span class="dl dl-ctx">     router.get('/me', authenticateJwt, memberController.getMe);</span>
+<span class="dl dl-add">+    router.patch('/me/nickname', authenticateJwt, memberController.changeNickname);</span>
+<span class="dl dl-add">+    router.patch('/me/password', authenticateJwt, memberController.changePassword);</span>
+<span class="dl dl-ctx">   }</span>
+<span class="dl dl-hunk">--- src/common/infrastructure/logger.ts ---</span>
+<span class="dl dl-ctx">         'rawPassword',</span>
+<span class="dl dl-add">+        'currentRawPassword',</span>
+<span class="dl dl-add">+        'newRawPassword',</span>
+<span class="dl dl-ctx">         ...</span>
+<span class="dl dl-ctx">         '*.rawPassword',</span>
+<span class="dl dl-add">+        '*.currentRawPassword',</span>
+<span class="dl dl-add">+        '*.newRawPassword',</span></pre>
+          </div>
+        </article>
+
+        <!-- WT-6 -->
+        <article class="card walkthrough-block" id="wt-6">
+          <div class="wt-header">
+            <h3>3.6 다중 기기 E2E 및 MySQL 원자적 롤백 검증</h3>
+            <span class="wt-badge">#wt-6 · Verification &amp; Regression Guard</span>
+          </div>
+          <p>
+            단위 테스트·API 통합 테스트(<code>MemberProfile.api.test.ts</code>, 25개 케이스)에
+            더해 두 가지 핵심 통합 검증을 추가했습니다:
+          </p>
+          <ul>
+            <li>
+              <strong>MySQL 원자적 롤백 테스트 (<code>PrismaTransactionManager.db.test.ts</code>)</strong>:
+              단일 트랜잭션 내에서 비밀번호 해시 갱신과 리프레시 토큰 폐기 직후 예외가 발생하면,
+              선행 <code>members.password_hash</code> 갱신과 <code>refresh_tokens.revoked</code>
+              변경이 MySQL `8.4`에서 모두 롤백됨을 실제 DB로 검증합니다.
+            </li>
+            <li>
+              <strong>다중 기기 무세션 E2E (<code>AuthFlow.e2e.test.ts</code>)</strong>:
+              회원 1의 기기 A·B와 회원 2가 동시 로그인한 상태에서 닉네임 중복 거절 → 수정 → 멱등
+              수정 → 비밀번호 수정 후, <strong>회원 1의 기기 A·B 리프레시 토큰만 모두 차단(<code>401</code>)되고
+              회원 2의 리프레시 토큰은 정상 갱신(<code>200</code>)</strong>됨을 확인합니다.
+            </li>
+          </ul>
+          <div class="callout warn">
+            <div class="callout-title">파급 범위 체크: 생성자 시그니처 변경</div>
+            <code>MemberService</code> 생성자가 2개 인자에서 4개 인자(<code>transactionManager</code>,
+            <code>passwordChangedEventPublisher</code> 추가)로 변경되었기 때문에, 기존 API·E2E
+            테스트 5개 파일(<code>MemberRegister</code>, <code>MemberMe</code>,
+            <code>AuthLogin</code>, <code>AuthTokenLifecycle</code>, <code>AuthFlow</code>)과
+            <code>src/server.ts</code>의 조립 코드를 모두 함께 갱신했고, <code>tsc --noEmit</code>로
+            누락 0건을 검증했습니다.
+          </div>
+        </article>
+      </section>
+
+      <!-- =========================================================
+           SECTION 4: RECALL QUIZ (5 QUESTIONS — PR GATE)
+           ========================================================= -->
+      <section class="chapter" id="quiz">
+        <div class="chapter-header">
+          <span class="chapter-num">04</span>
+          <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+        </div>
+
+        <div class="card">
+          <p>
+            단순 문법이 아니라 <strong>변경 맥락 · 데이터 흐름 · 엣지 케이스 · 설계 트레이드오프 ·
+            파급 범위</strong> 5가지 관점을 확인합니다. <strong>5문제 중 4문제 이상(80% 이상)</strong>
+            정답이면 PR 게이트가 <strong>PASS</strong>로 열립니다.
+          </p>
+        </div>
+
+        <div id="quiz-container"></div>
+
+        <div class="gate-controls">
+          <button type="button" class="btn btn-primary btn-large" id="grade-all-btn">
+            전체 채점 및 PR 게이트 판정
+          </button>
+          <button type="button" class="btn btn-secondary btn-large" id="reset-quiz-btn">
+            퀴즈 초기화
+          </button>
+        </div>
+
+        <div class="gate-banner" id="gate-banner" role="status" aria-live="polite">
+          <div class="gate-status" id="gate-status"></div>
+          <h3 id="gate-title"></h3>
+          <p id="gate-summary"></p>
+          <ul class="review-list" id="gate-review-list"></ul>
+        </div>
+      </section>
+
+      <footer>
+        <span>blog-system-node · Explain Diff (Offline Standalone HTML)</span>
+        <span>기준 시점: 2026-12-17 · 커밋 01028b7 이후 3차 확장 전체</span>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        const QUESTIONS = [
+          {
+            id: 'q1',
+            number: 1,
+            perspective: '관점 1 · 변경 목적 및 맥락 이해',
+            question:
+              '비밀번호 수정 API(PATCH /api/v1/members/me/password)에서 제출된 currentRawPassword가 저장된 PasswordHash와 일치하지 않을 때 401 Unauthorized 대신 400 Bad Request(INVALID_CURRENT_PASSWORD)를 반환하도록 결정한 가장 핵심적인 이유는 무엇인가요?',
+            options: [
+              'Express 5에서는 PATCH 메서드 핸들러에서 401 상태 코드를 반환할 수 없기 때문이다.',
+              '인증된 보호 경로에서 401은 액세스 토큰 만료·무효를 의미하므로, 비밀번호 입력 오타를 401로 주면 클라이언트 인증 인터셉터가 토큰 재발급이나 강제 로그아웃을 오작동시킬 수 있기 때문이다.',
+              '400 응답만 Pino 로거의 redact 마스킹이 적용되어 원문 비밀번호가 로그에 남지 않기 때문이다.',
+              '로그인 실패(401)와 구분하지 않으면 DB UNIQUE 제약조건 에러(P2002)가 발생하기 때문이다.',
+            ],
+            answerIndex: 1,
+            explanation:
+              'ADR-0007에 따라 보호 경로의 401은 Bearer 액세스 토큰의 만료·무효 전용으로 유지합니다. 현재 비밀번호 오타는 요청 입력 오류(ErrorCategory.INVALID_INPUT → 400 INVALID_CURRENT_PASSWORD)로 명확히 분리해야 프론트엔드 인터셉터가 토큰 만료로 오인하지 않습니다.',
+            refId: 'wt-1',
+            refLabel: '3.1 도메인 엔티티 상태 변경과 오류 코드 분리 (#wt-1)',
+          },
+          {
+            id: 'q2',
+            number: 2,
+            perspective: '관점 2 · 핵심 로직 및 데이터 흐름 추적',
+            question:
+              'MemberService.changePassword()가 비밀번호 해시 갱신과 전 기기 리프레시 토큰 일괄 폐기를 하나의 MySQL 트랜잭션으로 원자적 커밋·롤백하기 위해 결합한 두 가지 메커니즘의 조합으로 올바른 것은 무엇인가요?',
+            options: [
+              'PrismaTransactionManager의 AsyncLocalStorage로 활성 tx를 전파하고, 이벤트 리스너의 publish()가 handle()을 동기 await 체인으로 반환한다.',
+              'EventEmitter.emit()으로 백그라운드 이벤트를 발행하고, 각 저장소가 별도의 prisma.$transaction()을 새로 열어 병렬 커밋한다.',
+              'MemberRepository 메서드 시그니처에 PrismaClient를 직접 파라미터로 추가하고, 컨트롤러에서 수동으로 BEGIN/COMMIT SQL을 실행한다.',
+              'HTTP 세션 쿠키에 트랜잭션 ID를 저장해 다음 요청에서 토큰을 폐기한다.',
+            ],
+            answerIndex: 0,
+            explanation:
+              'PrismaTransactionManager.runInTransaction()이 AsyncLocalStorage에 Prisma.TransactionClient(tx)를 바인딩하고, RefreshTokenRevocationEventListener.publish()가 return this.handle(event)로 Promise를 그대로 반환해 MemberService가 완료까지 await합니다. 덕분에 두 저장소의 resolvePrismaClient()가 같은 tx를 공유하며 실패 시 함께 롤백됩니다.',
+            refId: 'wt-2',
+            refLabel: '3.2 AsyncLocalStorage 트랜잭션 전파 (#wt-2)',
+          },
+          {
+            id: 'q3',
+            number: 3,
+            perspective: '관점 3 · 엣지 케이스 또는 예외 처리 동작',
+            question:
+              '다음 두 엣지 케이스에서 시스템이 실제로 수행하는 동작으로 올바른 것은 무엇인가요?\n(A) 회원이 현재 자신의 닉네임과 동일한 값으로 PATCH /api/v1/members/me/nickname 요청\n(B) 회원이 잘못된 currentRawPassword로 PATCH /api/v1/members/me/password 요청',
+            options: [
+              '(A) 409 DUPLICATE_NICKNAME으로 거절하고, (B) 400 반환과 함께 보안을 위해 기존 리프레시 토큰을 즉시 폐기한다.',
+              '(A) member.nickname.equals(newNickname)으로 판단해 중복 조회·쓰기 없이 200 OK를 멱등 반환하고, (B) 400 INVALID_CURRENT_PASSWORD로 거절하며 비밀번호와 리프레시 토큰을 변경하지 않는다.',
+              '(A) 204 No Content를 반환하고, (B) 401 INVALID_CREDENTIALS를 반환한다.',
+              '(A) DB에서 기존 닉네임을 임시 삭제 후 재저장하고, (B) 404 MEMBER_NOT_FOUND를 반환한다.',
+            ],
+            answerIndex: 1,
+            explanation:
+              'AC35에 따라 본인 닉네임과 동일한 수정 요청은 existsByNickname()을 호출하지 않고 200 OK를 멱등 반환합니다(호출했다면 본인 레코드 때문에 거짓 409가 발생). 또한 AC41에 따라 현재 비밀번호 불일치 시 400 INVALID_CURRENT_PASSWORD로 즉시 거절하며 비밀번호와 활성 리프레시 토큰을 전혀 건드리지 않습니다.',
+            refId: 'wt-4',
+            refLabel: '3.4 서비스 유스케이스: 닉네임 멱등성 & 비밀번호 검증 (#wt-4)',
+          },
+          {
+            id: 'q4',
+            number: 4,
+            perspective: '관점 4 · 설계 선택 근거 및 대안과의 트레이드오프',
+            question:
+              'MemberService에 RefreshTokenRepository를 직접 주입하지 않고 member/application에 MemberPasswordChangedEventPublisher 인터페이스를 정의한 뒤 auth/application의 리스너가 구현하게 한 이유와 향후 트레이드오프로 올바른 것은 무엇인가요?',
+            options: [
+              'TypeScript에서는 클래스 생성자에 3개 이상의 저장소를 주입할 수 없기 때문이며, 트레이드오프는 없다.',
+              'auth가 이미 member에 의존하므로 직접 주입 시 슬라이스 간 양방향 결합·순환 의존 위험이 커진다. 인터페이스로 의존성을 역전해 auth → member 단방향을 유지하되, 향후 마이크로서비스 분리 시 동기 인프로세스 이벤트 대신 Transactional Outbox 패턴으로 전환해야 한다.',
+              'Stryker 변이 테스트가 Repository 인터페이스를 지원하지 않기 때문이며, 향후 모든 테스트를 제거해야 한다.',
+              'Prisma는 서로 다른 테이블을 같은 서비스에서 조회할 수 없기 때문이며, 향후 NoSQL로 마이그레이션해야 한다.',
+            ],
+            answerIndex: 1,
+            explanation:
+              'ADR-0007과 dependency-cruiser(no-circular)에 따라 member → auth 방향 참조를 막고 auth → member 단방향 의존을 유지했습니다. 인프로세스 동기 이벤트는 모놀리식 단일 DB에서 원자성을 깔끔하게 보장하지만, 두 슬라이스가 별도 서비스로 분리되면 Transactional Outbox 등 분산 패턴으로 전환이 필요합니다.',
+            refId: 'wt-3',
+            refLabel: '3.3 이벤트 기반 전 기기 토큰 일괄 폐기와 조합 루트 (#wt-3)',
+          },
+          {
+            id: 'q5',
+            number: 5,
+            perspective: '관점 5 · 회귀 위험 또는 변경 파급 범위',
+            question:
+              '이번 변경에서 PrismaRefreshTokenRepository.rotate()에 getActiveTransactionClient() 분기를 추가하고, PrismaMemberRepository.save()에 member.id === null 분기를 추가했을 때 예방하려는 회귀 위험은 무엇인가요?',
+            options: [
+              '외부 활성 트랜잭션 안에서 rotate()가 별도 배치 $transaction을 열어 트랜잭션이 분리되는 문제와, 기존 회원 갱신 시 save()가 create를 호출해 이메일/닉네임 중복 오류를 내는 문제를 예방한다.',
+              '회원 가입 시 닉네임이 소문자로 강제 변환되는 문제를 예방한다.',
+              'JWT 서명 알고리즘이 HS256에서 RS256으로 자동 변경되는 문제를 예방한다.',
+              'Vitest 테스트 실행 시 Docker MySQL 컨테이너가 자동으로 종료되는 문제를 예방한다.',
+            ],
+            answerIndex: 0,
+            explanation:
+              '기존 PrismaMemberRepository.save()는 create만 수행했기 때문에 member.id !== null인 닉네임/비밀번호 수정 시 update 분기가 없으면 신규 INSERT를 시도해 실패합니다. 또한 PrismaRefreshTokenRepository.rotate()는 바깥 interactive transaction(tx)이 활성화된 상태에서 호출될 때 activeTx를 그대로 써야 원자성이 깨지지 않습니다.',
+            refId: 'wt-2',
+            refLabel: '3.2 AsyncLocalStorage 트랜잭션 전파와 저장소 확장 (#wt-2)',
+          },
+        ];
+
+        const container = document.getElementById('quiz-container');
+        const gradedState = new Map();
+
+        function updateProgress() {
+          const doc = document.documentElement;
+          const scrollable = doc.scrollHeight - doc.clientHeight;
+          const pct = scrollable > 0 ? Math.min(100, Math.round((window.scrollY / scrollable) * 100)) : 100;
+          document.getElementById('progress-bar').style.width = pct + '%';
+          document.getElementById('progress-meta').textContent =
+            '읽기 ' + pct + '% · 퀴즈 ' + gradedState.size + '/' + QUESTIONS.length;
+
+          const sections = ['context', 'intuition', 'walkthrough', 'quiz'];
+          let active = 'context';
+          for (const id of sections) {
+            const el = document.getElementById(id);
+            if (el && el.getBoundingClientRect().top <= 130) {
+              active = id;
+            }
+          }
+          document.querySelectorAll('.nav-links a').forEach((a) => {
+            a.classList.toggle('active', a.getAttribute('data-nav') === active);
+          });
+        }
+
+        function gradeSingle(q) {
+          const selected = document.querySelector('input[name="' + q.id + '"]:checked');
+          const feedback = document.getElementById('fb-' + q.id);
+          const labels = document.querySelectorAll('[data-opt-group="' + q.id + '"]');
+
+          if (!selected) {
+            feedback.className = 'feedback show ng';
+            feedback.innerHTML =
+              '<div class="feedback-title">보기를 먼저 선택해 주세요.</div>';
+            return null;
+          }
+
+          const chosenIndex = Number(selected.value);
+          const isCorrect = chosenIndex === q.answerIndex;
+          gradedState.set(q.id, isCorrect);
+
+          labels.forEach((label, idx) => {
+            label.classList.remove('correct-choice', 'wrong-choice');
+            if (idx === q.answerIndex) {
+              label.classList.add('correct-choice');
+            } else if (idx === chosenIndex && !isCorrect) {
+              label.classList.add('wrong-choice');
+            }
+          });
+
+          feedback.className = 'feedback show ' + (isCorrect ? 'ok' : 'ng');
+          feedback.innerHTML =
+            '<div class="feedback-title">' +
+            (isCorrect ? '정답입니다!' : '오답입니다. 정답은 ' + (q.answerIndex + 1) + '번입니다.') +
+            '</div>' +
+            '<div>' +
+            q.explanation +
+            '</div>' +
+            '<a class="feedback-link" href="#' +
+            q.refId +
+            '">→ 관련 해설 바로가기: ' +
+            q.refLabel +
+            '</a>';
+
+          updateProgress();
+          return isCorrect;
+        }
+
+        function renderGate() {
+          let correctCount = 0;
+          const wrongItems = [];
+          const unanswered = [];
+
+          for (const q of QUESTIONS) {
+            const res = gradeSingle(q);
+            if (res === null) {
+              unanswered.push(q);
+            } else if (res) {
+              correctCount += 1;
+            } else {
+              wrongItems.push(q);
+            }
+          }
+
+          const banner = document.getElementById('gate-banner');
+          const statusEl = document.getElementById('gate-status');
+          const titleEl = document.getElementById('gate-title');
+          const summaryEl = document.getElementById('gate-summary');
+          const listEl = document.getElementById('gate-review-list');
+          listEl.innerHTML = '';
+
+          const scorePct = Math.round((correctCount / QUESTIONS.length) * 100);
+          const passed = unanswered.length === 0 && correctCount >= 4;
+
+          banner.className = 'gate-banner show ' + (passed ? 'pass' : 'hold');
+          if (passed) {
+            statusEl.textContent = 'PR GATE · PASS (' + correctCount + '/5 · ' + scorePct + '%)';
+            titleEl.textContent = 'PASS — PR 승인 준비 완료';
+            summaryEl.textContent =
+              '3차 확장(닉네임 수정 · 비밀번호 수정 · AsyncLocalStorage 트랜잭션 · 이벤트 기반 전 기기 토큰 폐기)의 핵심 설계와 엣지 케이스를 충분히 이해했습니다.';
+            if (wrongItems.length > 0) {
+              wrongItems.forEach((q) => {
+                const li = document.createElement('li');
+                li.innerHTML =
+                  '참고 복습 — Q' +
+                  q.number +
+                  ': <a href="#' +
+                  q.refId +
+                  '">' +
+                  q.refLabel +
+                  '</a>';
+                listEl.appendChild(li);
+              });
+            }
+          } else {
+            statusEl.textContent = 'PR GATE · HOLD (' + correctCount + '/5 · ' + scorePct + '%)';
+            titleEl.textContent = 'HOLD — 복습 필요 (80% 이상 통과 기준 미충족)';
+            summaryEl.textContent =
+              unanswered.length > 0
+                ? '미응답 문제가 ' +
+                  unanswered.length +
+                  '개 있습니다. 모든 문제를 풀고 아래 복습 섹션을 확인한 뒤 다시 채점하세요.'
+                : '틀린 문제의 관련 해설 섹션을 복습한 뒤 다시 도전하세요.';
+
+            const toReview = [...unanswered, ...wrongItems];
+            toReview.forEach((q) => {
+              const li = document.createElement('li');
+              const reason = unanswered.includes(q) ? '미응답' : '오답';
+              li.innerHTML =
+                '<strong>Q' +
+                q.number +
+                ' (' +
+                reason +
+                ')</strong> — <a href="#' +
+                q.refId +
+                '">' +
+                q.refLabel +
+                '</a>';
+              listEl.appendChild(li);
+            });
+          }
+
+          banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function resetQuiz() {
+          gradedState.clear();
+          document.querySelectorAll('#quiz-container input[type="radio"]').forEach((el) => {
+            el.checked = false;
+          });
+          document.querySelectorAll('.option-label').forEach((el) => {
+            el.classList.remove('correct-choice', 'wrong-choice');
+          });
+          document.querySelectorAll('.feedback').forEach((el) => {
+            el.className = 'feedback';
+            el.innerHTML = '';
+          });
+          const banner = document.getElementById('gate-banner');
+          banner.className = 'gate-banner';
+          updateProgress();
+        }
+
+        QUESTIONS.forEach((q) => {
+          const card = document.createElement('div');
+          card.className = 'quiz-card';
+          card.id = 'card-' + q.id;
+
+          const optionsHtml = q.options
+            .map(
+              (opt, idx) =>
+                '<label class="option-label" data-opt-group="' +
+                q.id +
+                '">' +
+                '<input type="radio" name="' +
+                q.id +
+                '" value="' +
+                idx +
+                '" />' +
+                '<span><strong>' +
+                (idx + 1) +
+                '.</strong> ' +
+                opt +
+                '</span>' +
+                '</label>',
+            )
+            .join('');
+
+          card.innerHTML =
+            '<div class="quiz-meta">' +
+            '<span class="quiz-qnum">Q' +
+            q.number +
+            ' / 5</span>' +
+            '<span class="quiz-perspective">' +
+            q.perspective +
+            '</span>' +
+            '</div>' +
+            '<p class="quiz-question">' +
+            q.question.replace(/\n/g, '<br />') +
+            '</p>' +
+            '<div class="options">' +
+            optionsHtml +
+            '</div>' +
+            '<div class="quiz-actions">' +
+            '<button type="button" class="btn btn-secondary" data-grade="' +
+            q.id +
+            '">이 문제 채점</button>' +
+            '</div>' +
+            '<div class="feedback" id="fb-' +
+            q.id +
+            '" role="status" aria-live="polite"></div>';
+
+          container.appendChild(card);
+
+          card.querySelector('[data-grade="' + q.id + '"]').addEventListener('click', () => {
+            gradeSingle(q);
+          });
+        });
+
+        document.getElementById('grade-all-btn').addEventListener('click', renderGate);
+        document.getElementById('reset-quiz-btn').addEventListener('click', resetQuiz);
+        window.addEventListener('scroll', updateProgress, { passive: true });
+        updateProgress();
+      })();
+    </script>
+  </body>
+</html>

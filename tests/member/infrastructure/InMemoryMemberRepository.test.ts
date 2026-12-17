@@ -111,4 +111,33 @@ describe('InMemoryMemberRepository', () => {
     );
     expect(saved.id).toBe(1);
   });
+
+  it('기존 회원의 닉네임을 갱신하고 타 회원 닉네임 충돌을 거절한다', async () => {
+    const first = await repository.save(
+      Member.register(
+        Email.create('first@example.com'),
+        PasswordHash.create('$2b$10$hash1'),
+        Nickname.create('첫회원1'),
+      ),
+    );
+    await repository.save(
+      Member.register(
+        Email.create('second@example.com'),
+        PasswordHash.create('$2b$10$hash2'),
+        Nickname.create('둘째회원2'),
+      ),
+    );
+
+    first.changeNickname(Nickname.create('변경첫회원1'));
+    const updated = await repository.save(first);
+    expect(updated.id).toBe(first.id);
+    expect(updated.nickname.value).toBe('변경첫회원1');
+    expect(await repository.existsByNickname(Nickname.create('첫회원1'))).toBe(false);
+    expect(await repository.existsByNickname(Nickname.create('변경첫회원1'))).toBe(true);
+
+    updated.changeNickname(Nickname.create('둘째회원2'));
+    await expect(repository.save(updated)).rejects.toMatchObject({
+      errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
+    });
+  });
 });

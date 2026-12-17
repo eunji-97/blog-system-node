@@ -10,6 +10,7 @@ import { PrismaMemberRepository } from '../../../src/member/infrastructure/Prism
 function createMockPrisma() {
   const memberRecord = {
     create: vi.fn(),
+    update: vi.fn(),
     count: vi.fn(),
     findUnique: vi.fn(),
   };
@@ -112,5 +113,47 @@ describe('PrismaMemberRepository (unit)', () => {
         ),
       ),
     ).rejects.toThrow('connection lost');
+  });
+
+  it('식별자가 존재하는 회원 저장 시 update를 호출하고 P2002 닉네임 중복을 변환한다', async () => {
+    const { prisma, memberRecord } = createMockPrisma();
+    memberRecord.update.mockResolvedValueOnce({
+      id: 7,
+      email: 'member@example.com',
+      passwordHash: '$2b$10$hashed',
+      nickname: '변경프리즈마1',
+    });
+
+    const repository = new PrismaMemberRepository(prisma);
+    const existing = Member.reconstitute(
+      7,
+      Email.create('member@example.com'),
+      PasswordHash.create('$2b$10$hashed'),
+      Nickname.create('기존프리즈마1'),
+    );
+    existing.changeNickname(Nickname.create('변경프리즈마1'));
+
+    const updated = await repository.save(existing);
+    expect(updated.id).toBe(7);
+    expect(updated.nickname.value).toBe('변경프리즈마1');
+    expect(memberRecord.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: {
+        email: 'member@example.com',
+        passwordHash: '$2b$10$hashed',
+        nickname: '변경프리즈마1',
+      },
+    });
+
+    memberRecord.update.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: '6.19.3',
+        meta: { target: 'uk_members_nickname' },
+      }),
+    );
+    await expect(repository.save(existing)).rejects.toMatchObject({
+      errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
+    });
   });
 });

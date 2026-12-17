@@ -9,6 +9,8 @@ export function createMemberRouter(
   router.post('/', memberController.register);
   if (authenticateJwt !== undefined) {
     router.get('/me', authenticateJwt, memberController.getMe);
+    router.patch('/me/nickname', authenticateJwt, memberController.changeNickname);
+    router.patch('/me/password', authenticateJwt, memberController.changePassword);
   }
   return router;
 }

@@ -1,4 +1,5 @@
 import { Prisma, type MemberRecord, type PrismaClient } from '@prisma/client';
+import { resolvePrismaClient } from '../../common/infrastructure/PrismaTransactionManager.js';
 import { Email } from '../domain/Email.js';
 import { Member } from '../domain/Member.js';
 import { MemberDomainException } from '../domain/MemberDomainException.js';
@@ -47,8 +48,21 @@ export class PrismaMemberRepository implements MemberRepository {
   }
 
   public async save(member: Member): Promise<Member> {
+    const client = resolvePrismaClient(this.prisma);
     try {
-      const record = await this.prisma.memberRecord.create({
+      if (member.id === null) {
+        const record = await client.memberRecord.create({
+          data: {
+            email: member.email.value,
+            passwordHash: member.passwordHash.value,
+            nickname: member.nickname.value,
+          },
+        });
+        return toDomain(record);
+      }
+
+      const record = await client.memberRecord.update({
+        where: { id: member.id },
         data: {
           email: member.email.value,
           passwordHash: member.passwordHash.value,
@@ -62,28 +76,28 @@ export class PrismaMemberRepository implements MemberRepository {
   }
 
   public async existsByEmail(email: Email): Promise<boolean> {
-    const count = await this.prisma.memberRecord.count({
+    const count = await resolvePrismaClient(this.prisma).memberRecord.count({
       where: { email: email.value },
     });
     return count > 0;
   }
 
   public async existsByNickname(nickname: Nickname): Promise<boolean> {
-    const count = await this.prisma.memberRecord.count({
+    const count = await resolvePrismaClient(this.prisma).memberRecord.count({
       where: { nickname: nickname.value },
     });
     return count > 0;
   }
 
   public async findByEmail(email: Email): Promise<Member | null> {
-    const record = await this.prisma.memberRecord.findUnique({
+    const record = await resolvePrismaClient(this.prisma).memberRecord.findUnique({
       where: { email: email.value },
     });
     return record === null ? null : toDomain(record);
   }
 
   public async findById(id: number): Promise<Member | null> {
-    const record = await this.prisma.memberRecord.findUnique({
+    const record = await resolvePrismaClient(this.prisma).memberRecord.findUnique({
       where: { id },
     });
     return record === null ? null : toDomain(record);

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../../src/app.js';
 import { AuthService } from '../../../src/auth/application/AuthService.js';
+import { RefreshTokenRevocationEventListener } from '../../../src/auth/application/RefreshTokenRevocationEventListener.js';
 import { AuthErrorCode } from '../../../src/auth/domain/AuthErrorCode.js';
 import { BcryptPasswordHasher } from '../../../src/auth/infrastructure/BcryptPasswordHasher.js';
 import { CryptoRefreshTokenGenerator } from '../../../src/auth/infrastructure/CryptoRefreshTokenGenerator.js';
@@ -9,6 +10,7 @@ import { InMemoryRefreshTokenRepository } from '../../../src/auth/infrastructure
 import { JwtConfig } from '../../../src/auth/infrastructure/JwtConfig.js';
 import { JwtTokenProvider } from '../../../src/auth/infrastructure/JwtTokenProvider.js';
 import { Sha256RefreshTokenHasher } from '../../../src/auth/infrastructure/Sha256RefreshTokenHasher.js';
+import { NoopTransactionManager } from '../../../src/common/application/TransactionManager.js';
 import { MemberService } from '../../../src/member/application/MemberService.js';
 import { InMemoryMemberRepository } from '../../../src/member/infrastructure/InMemoryMemberRepository.js';
 
@@ -23,7 +25,12 @@ describe('POST /api/v1/auth/login (회원 로그인 API)', () => {
     passwordHasher = new BcryptPasswordHasher(4);
     tokenProvider = new JwtTokenProvider(JwtConfig.create(secret, 1800));
 
-    const memberService = new MemberService(memberRepository, passwordHasher);
+    const memberService = new MemberService(
+      memberRepository,
+      passwordHasher,
+      new NoopTransactionManager(),
+      new RefreshTokenRevocationEventListener(new InMemoryRefreshTokenRepository()),
+    );
     await memberService.register('member@example.com', 'Password1!', '로그인회원1');
   });
 

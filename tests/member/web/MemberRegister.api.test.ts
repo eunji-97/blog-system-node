@@ -1,7 +1,10 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../../src/app.js';
+import { RefreshTokenRevocationEventListener } from '../../../src/auth/application/RefreshTokenRevocationEventListener.js';
 import { BcryptPasswordHasher } from '../../../src/auth/infrastructure/BcryptPasswordHasher.js';
+import { InMemoryRefreshTokenRepository } from '../../../src/auth/infrastructure/InMemoryRefreshTokenRepository.js';
+import { NoopTransactionManager } from '../../../src/common/application/TransactionManager.js';
 import { MemberService } from '../../../src/member/application/MemberService.js';
 import { Email } from '../../../src/member/domain/Email.js';
 import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
@@ -17,7 +20,12 @@ describe('POST /api/v1/members (회원 가입 API)', () => {
   });
 
   function buildApp() {
-    const memberService = new MemberService(memberRepository, passwordHasher);
+    const memberService = new MemberService(
+      memberRepository,
+      passwordHasher,
+      new NoopTransactionManager(),
+      new RefreshTokenRevocationEventListener(new InMemoryRefreshTokenRepository()),
+    );
     return createApp({ memberService });
   }
 

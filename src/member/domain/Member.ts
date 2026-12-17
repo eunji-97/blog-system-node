@@ -13,8 +13,8 @@ export interface MemberSerializedView {
 export class Member {
   public readonly id: number | null;
   public readonly email: Email;
-  public readonly passwordHash: PasswordHash;
-  public readonly nickname: Nickname;
+  private _passwordHash: PasswordHash;
+  private _nickname: Nickname;
 
   private constructor(
     id: number | null,
@@ -24,8 +24,16 @@ export class Member {
   ) {
     this.id = id;
     this.email = email;
-    this.passwordHash = passwordHash;
-    this.nickname = nickname;
+    this._passwordHash = passwordHash;
+    this._nickname = nickname;
+  }
+
+  public get passwordHash(): PasswordHash {
+    return this._passwordHash;
+  }
+
+  public get nickname(): Nickname {
+    return this._nickname;
   }
 
   public static register(email: Email, passwordHash: PasswordHash, nickname: Nickname): Member {
@@ -44,15 +52,23 @@ export class Member {
     return new Member(id, email, passwordHash, nickname);
   }
 
+  public changeNickname(newNickname: Nickname): void {
+    this._nickname = newNickname;
+  }
+
+  public changePassword(newPasswordHash: PasswordHash): void {
+    this._passwordHash = newPasswordHash;
+  }
+
   public toString(): string {
-    return `Member(id=${String(this.id)}, email=${this.email.value}, nickname=${this.nickname.value})`;
+    return `Member(id=${String(this.id)}, email=${this.email.value}, nickname=${this._nickname.value})`;
   }
 
   public toJSON(): MemberSerializedView {
     return {
       id: this.id,
       email: this.email.value,
-      nickname: this.nickname.value,
+      nickname: this._nickname.value,
     };
   }
 }

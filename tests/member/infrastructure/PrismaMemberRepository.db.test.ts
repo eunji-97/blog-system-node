@@ -90,4 +90,37 @@ describe('PrismaMemberRepository (MySQL integration)', () => {
       errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
     });
   });
+
+  it('기존 회원의 닉네임을 MySQL에 갱신하고 타 회원 닉네임 중복 갱신을 DUPLICATE_NICKNAME으로 변환한다', async () => {
+    const first = await repository.save(
+      Member.register(
+        Email.create('update1@example.com'),
+        PasswordHash.create('$2b$10$hash1'),
+        Nickname.create('기존닉1'),
+      ),
+    );
+    await repository.save(
+      Member.register(
+        Email.create('update2@example.com'),
+        PasswordHash.create('$2b$10$hash2'),
+        Nickname.create('타인닉2'),
+      ),
+    );
+
+    first.changeNickname(Nickname.create('갱신닉1'));
+    const updated = await repository.save(first);
+    expect(updated.id).toBe(first.id);
+    expect(updated.nickname.value).toBe('갱신닉1');
+
+    if (updated.id === null) {
+      throw new Error('updated.id must not be null');
+    }
+    const reloaded = await repository.findById(updated.id);
+    expect(reloaded?.nickname.value).toBe('갱신닉1');
+
+    updated.changeNickname(Nickname.create('타인닉2'));
+    await expect(repository.save(updated)).rejects.toMatchObject({
+      errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
+    });
+  });
 });

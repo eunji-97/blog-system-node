@@ -59,4 +59,39 @@ describe('Member', () => {
     expect(json).not.toContain(hashText);
     expect(json).not.toContain('passwordHash');
   });
+
+  it('changeNickname 호출 시 닉네임을 갱신하고 toString·toJSON에도 반영한다', () => {
+    const member = Member.reconstitute(42, email, passwordHash, nickname);
+
+    member.changeNickname(Nickname.create('새닉네임2'));
+
+    expect(member.nickname.value).toBe('새닉네임2');
+    expect(member.toString()).toBe('Member(id=42, email=member@example.com, nickname=새닉네임2)');
+    expect(JSON.stringify(member)).toBe(
+      '{"id":42,"email":"member@example.com","nickname":"새닉네임2"}',
+    );
+    expect(JSON.stringify(member)).not.toContain(hashText);
+  });
+
+  it('changePassword 호출 시 비밀번호 해시를 갱신하고 직렬화·로그에 노출하지 않는다', () => {
+    const member = Member.reconstitute(42, email, passwordHash, nickname);
+    const nextHashText = '$2b$10$newSecretBcryptHashMustNeverBeExposed9876543210';
+
+    member.changePassword(PasswordHash.create(nextHashText));
+
+    expect(member.passwordHash.value).toBe(nextHashText);
+    expect(member.toString()).not.toContain(nextHashText);
+    expect(JSON.stringify(member)).not.toContain(nextHashText);
+    expect(JSON.stringify(member)).not.toContain('passwordHash');
+  });
+
+  it('비밀번호 수정 오류 코드는 INVALID_INPUT 카테고리와 기본 메시지를 제공한다', () => {
+    const invalidCurrent = new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);
+    const sameAsCurrent = new MemberDomainException(MemberErrorCode.SAME_AS_CURRENT_PASSWORD);
+
+    expect(invalidCurrent.category).toBe('INVALID_INPUT');
+    expect(invalidCurrent.message).toBe('현재 비밀번호가 일치하지 않습니다.');
+    expect(sameAsCurrent.category).toBe('INVALID_INPUT');
+    expect(sameAsCurrent.message).toBe('새 비밀번호는 현재 비밀번호와 달라야 합니다.');
+  });
 });

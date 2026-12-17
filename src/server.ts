@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
 import { AuthService } from './auth/application/AuthService.js';
+import { RefreshTokenRevocationEventListener } from './auth/application/RefreshTokenRevocationEventListener.js';
 import { BcryptPasswordHasher } from './auth/infrastructure/BcryptPasswordHasher.js';
 import { CryptoRefreshTokenGenerator } from './auth/infrastructure/CryptoRefreshTokenGenerator.js';
 import { JwtConfig } from './auth/infrastructure/JwtConfig.js';
@@ -9,6 +10,7 @@ import { PrismaRefreshTokenRepository } from './auth/infrastructure/PrismaRefres
 import { Sha256RefreshTokenHasher } from './auth/infrastructure/Sha256RefreshTokenHasher.js';
 import { createLogger } from './common/infrastructure/logger.js';
 import { createPrismaClient } from './common/infrastructure/prisma.js';
+import { PrismaTransactionManager } from './common/infrastructure/PrismaTransactionManager.js';
 import { MemberService } from './member/application/MemberService.js';
 import { PrismaMemberRepository } from './member/infrastructure/PrismaMemberRepository.js';
 
@@ -21,15 +23,24 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 const prisma = createPrismaClient();
+const transactionManager = new PrismaTransactionManager(prisma);
 const memberRepository = new PrismaMemberRepository(prisma);
 const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
+const passwordChangedEventPublisher = new RefreshTokenRevocationEventListener(
+  refreshTokenRepository,
+);
 const passwordHasher = new BcryptPasswordHasher();
 const jwtConfig = JwtConfig.fromEnv();
 const tokenProvider = new JwtTokenProvider(jwtConfig);
 const refreshTokenGenerator = new CryptoRefreshTokenGenerator();
 const refreshTokenHasher = new Sha256RefreshTokenHasher();
 
-const memberService = new MemberService(memberRepository, passwordHasher);
+const memberService = new MemberService(
+  memberRepository,
+  passwordHasher,
+  transactionManager,
+  passwordChangedEventPublisher,
+);
 const authService = new AuthService({
   memberRepository,
   passwordHasher,

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../../src/app.js';
 import { AuthService } from '../../../src/auth/application/AuthService.js';
+import { RefreshTokenRevocationEventListener } from '../../../src/auth/application/RefreshTokenRevocationEventListener.js';
 import { AuthErrorCode } from '../../../src/auth/domain/AuthErrorCode.js';
 import { BcryptPasswordHasher } from '../../../src/auth/infrastructure/BcryptPasswordHasher.js';
 import { CryptoRefreshTokenGenerator } from '../../../src/auth/infrastructure/CryptoRefreshTokenGenerator.js';
@@ -9,11 +10,12 @@ import { InMemoryRefreshTokenRepository } from '../../../src/auth/infrastructure
 import { JwtConfig } from '../../../src/auth/infrastructure/JwtConfig.js';
 import { JwtTokenProvider } from '../../../src/auth/infrastructure/JwtTokenProvider.js';
 import { Sha256RefreshTokenHasher } from '../../../src/auth/infrastructure/Sha256RefreshTokenHasher.js';
+import { NoopTransactionManager } from '../../../src/common/application/TransactionManager.js';
 import { MemberService } from '../../../src/member/application/MemberService.js';
 import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
 import { InMemoryMemberRepository } from '../../../src/member/infrastructure/InMemoryMemberRepository.js';
 
-describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토큰 수명주기 전체 E2E 흐름 (AC1–AC33)', () => {
+describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토큰 수명주기 → 프로필·비밀번호 수정 전체 E2E 흐름 (AC1–AC46)', () => {
   const secret = '0123456789abcdef0123456789abcdef';
   const baseTimeMs = Date.parse('2026-12-17T00:00:00.000Z');
   let nowMs: number;
@@ -31,7 +33,12 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
   });
 
   function buildFullApp() {
-    const memberService = new MemberService(memberRepository, passwordHasher);
+    const memberService = new MemberService(
+      memberRepository,
+      passwordHasher,
+      new NoopTransactionManager(),
+      new RefreshTokenRevocationEventListener(refreshTokenRepository),
+    );
     const authService = new AuthService({
       memberRepository,
       passwordHasher,
@@ -280,5 +287,226 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
     expect(afterLogoutRefreshRes.body.code).toBe(AuthErrorCode.REUSED_REFRESH_TOKEN);
     expect(afterLogoutRefreshRes.headers['set-cookie']).toBeUndefined();
     expect(JSON.stringify(afterLogoutRefreshRes.body)).not.toContain(reloginRefreshToken);
+  });
+
+  it('가입 → 다중 기기 로그인(기기 A·B) → 닉네임 수정 → 내 정보 조회 → 비밀번호 수정 → 기기 A·B 리프레시 토큰 일괄 차단 → 이전 비밀번호 로그인 실패 → 신규 비밀번호 로그인 성공 무세션 E2E 흐름을 검증한다 (AC34–AC46)', async () => {
+    const app = buildFullApp();
+    const initialRawPassword = 'InitialPassword1!';
+    const newRawPassword = 'UpdatedPassword2@';
+    const otherRawPassword = 'OtherMemberPass3#';
+    const tokenHasher = new Sha256RefreshTokenHasher();
+
+    // 1. 회원 1·회원 2 가입 (AC1–AC4, AC20)
+    const member1RegisterRes = await request(app).post('/api/v1/members').send({
+      email: 'multidevice@example.com',
+      rawPassword: initialRawPassword,
+      nickname: '다중기기1',
+    });
+    expect(member1RegisterRes.status).toBe(201);
+    expect(member1RegisterRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(member1RegisterRes.body)).not.toContain(initialRawPassword);
+    expect(JSON.stringify(member1RegisterRes.body)).not.toContain('passwordHash');
+
+    const member2RegisterRes = await request(app).post('/api/v1/members').send({
+      email: 'other.member@example.com',
+      rawPassword: otherRawPassword,
+      nickname: '다른회원2',
+    });
+    expect(member2RegisterRes.status).toBe(201);
+    expect(member2RegisterRes.headers['set-cookie']).toBeUndefined();
+
+    // 2. 다중 기기 로그인: 회원 1 기기 A·B 로그인 및 회원 2 기기 C 로그인 (AC22, AC23, AC33)
+    const deviceALoginRes = await request(app).post('/api/v1/auth/login').send({
+      email: 'multidevice@example.com',
+      rawPassword: initialRawPassword,
+    });
+    const deviceBLoginRes = await request(app).post('/api/v1/auth/login').send({
+      email: 'multidevice@example.com',
+      rawPassword: initialRawPassword,
+    });
+    const otherMemberLoginRes = await request(app).post('/api/v1/auth/login').send({
+      email: 'other.member@example.com',
+      rawPassword: otherRawPassword,
+    });
+
+    expect(deviceALoginRes.status).toBe(200);
+    expect(deviceBLoginRes.status).toBe(200);
+    expect(otherMemberLoginRes.status).toBe(200);
+    expect(deviceALoginRes.headers['set-cookie']).toBeUndefined();
+    expect(deviceBLoginRes.headers['set-cookie']).toBeUndefined();
+    expect(otherMemberLoginRes.headers['set-cookie']).toBeUndefined();
+
+    const accessTokenA = deviceALoginRes.body.accessToken as string;
+    const refreshTokenA = deviceALoginRes.body.refreshToken as string;
+    const accessTokenB = deviceBLoginRes.body.accessToken as string;
+    const refreshTokenB = deviceBLoginRes.body.refreshToken as string;
+    const otherRefreshToken = otherMemberLoginRes.body.refreshToken as string;
+
+    const refreshHashA = tokenHasher.hash(refreshTokenA);
+    const refreshHashB = tokenHasher.hash(refreshTokenB);
+    const otherRefreshHash = tokenHasher.hash(otherRefreshToken);
+    expect(JSON.stringify(deviceALoginRes.body)).not.toContain(initialRawPassword);
+    expect(JSON.stringify(deviceALoginRes.body)).not.toContain(refreshHashA.value);
+    expect(JSON.stringify(deviceBLoginRes.body)).not.toContain(initialRawPassword);
+    expect(JSON.stringify(deviceBLoginRes.body)).not.toContain(refreshHashB.value);
+
+    const recordA = await refreshTokenRepository.findByTokenHash(refreshHashA);
+    const recordB = await refreshTokenRepository.findByTokenHash(refreshHashB);
+    expect(recordA?.revoked).toBe(false);
+    expect(recordB?.revoked).toBe(false);
+    expect(recordA?.tokenFamily).not.toBe(recordB?.tokenFamily);
+
+    // 3. 타 회원 닉네임 중복 수정 거절, 정상 닉네임 수정, 동일 닉네임 멱등 수정 (AC34–AC36, AC46)
+    const duplicateNicknameRes = await request(app)
+      .patch('/api/v1/members/me/nickname')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({ nickname: '다른회원2' });
+    expect(duplicateNicknameRes.status).toBe(409);
+    expect(duplicateNicknameRes.body.code).toBe(MemberErrorCode.DUPLICATE_NICKNAME);
+    expect(duplicateNicknameRes.headers['set-cookie']).toBeUndefined();
+
+    const updateNicknameRes = await request(app)
+      .patch('/api/v1/members/me/nickname')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({ nickname: '변경된닉네임1' });
+    expect(updateNicknameRes.status).toBe(200);
+    expect(updateNicknameRes.body).toEqual({
+      id: 1,
+      email: 'multidevice@example.com',
+      nickname: '변경된닉네임1',
+    });
+    expect(updateNicknameRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(updateNicknameRes.body)).not.toContain(initialRawPassword);
+    expect(JSON.stringify(updateNicknameRes.body)).not.toContain('passwordHash');
+
+    const idempotentNicknameRes = await request(app)
+      .patch('/api/v1/members/me/nickname')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({ nickname: '변경된닉네임1' });
+    expect(idempotentNicknameRes.status).toBe(200);
+    expect(idempotentNicknameRes.body.nickname).toBe('변경된닉네임1');
+    expect(idempotentNicknameRes.headers['set-cookie']).toBeUndefined();
+
+    // 4. 기기 B 액세스 토큰으로 내 정보 조회 시 수정된 닉네임 반영 확인 (AC16, AC34, AC46)
+    const meAfterNicknameRes = await request(app)
+      .get('/api/v1/members/me')
+      .set('Authorization', `Bearer ${accessTokenB}`);
+    expect(meAfterNicknameRes.status).toBe(200);
+    expect(meAfterNicknameRes.body).toEqual({
+      id: 1,
+      email: 'multidevice@example.com',
+      nickname: '변경된닉네임1',
+    });
+    expect(meAfterNicknameRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(meAfterNicknameRes.body)).not.toContain(initialRawPassword);
+    expect(JSON.stringify(meAfterNicknameRes.body)).not.toContain('passwordHash');
+
+    // 5. 비밀번호 수정 실패 경로(현재 비밀번호 불일치·동일 비밀번호) 후 정상 비밀번호 수정 (AC39, AC41, AC42, AC46)
+    const wrongCurrentPwRes = await request(app)
+      .patch('/api/v1/members/me/password')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({
+        currentRawPassword: 'WrongCurrent1!',
+        newRawPassword,
+      });
+    expect(wrongCurrentPwRes.status).toBe(400);
+    expect(wrongCurrentPwRes.body.code).toBe(MemberErrorCode.INVALID_CURRENT_PASSWORD);
+    expect(wrongCurrentPwRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(wrongCurrentPwRes.body)).not.toContain('WrongCurrent1!');
+    expect(JSON.stringify(wrongCurrentPwRes.body)).not.toContain(newRawPassword);
+
+    const samePwRes = await request(app)
+      .patch('/api/v1/members/me/password')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({
+        currentRawPassword: initialRawPassword,
+        newRawPassword: initialRawPassword,
+      });
+    expect(samePwRes.status).toBe(400);
+    expect(samePwRes.body.code).toBe(MemberErrorCode.SAME_AS_CURRENT_PASSWORD);
+    expect(samePwRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(samePwRes.body)).not.toContain(initialRawPassword);
+
+    const changePasswordRes = await request(app)
+      .patch('/api/v1/members/me/password')
+      .set('Authorization', `Bearer ${accessTokenA}`)
+      .send({
+        currentRawPassword: initialRawPassword,
+        newRawPassword,
+      });
+    expect(changePasswordRes.status).toBe(204);
+    expect(changePasswordRes.text).toBe('');
+    expect(changePasswordRes.headers['set-cookie']).toBeUndefined();
+
+    // 6. 회원 1의 기기 A·B 리프레시 토큰 모두 일괄 폐기 및 차단, 타 회원(회원 2) 토큰은 유지 (AC40, AC46)
+    expect((await refreshTokenRepository.findByTokenHash(refreshHashA))?.revoked).toBe(true);
+    expect((await refreshTokenRepository.findByTokenHash(refreshHashB))?.revoked).toBe(true);
+    expect((await refreshTokenRepository.findByTokenHash(otherRefreshHash))?.revoked).toBe(false);
+
+    const deviceARefreshRes = await request(app).post('/api/v1/auth/refresh').send({
+      refreshToken: refreshTokenA,
+    });
+    expect(deviceARefreshRes.status).toBe(401);
+    expect(deviceARefreshRes.body.code).toBe(AuthErrorCode.REUSED_REFRESH_TOKEN);
+    expect(deviceARefreshRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(deviceARefreshRes.body)).not.toContain(refreshTokenA);
+    expect(JSON.stringify(deviceARefreshRes.body)).not.toContain(refreshHashA.value);
+
+    const deviceBRefreshRes = await request(app).post('/api/v1/auth/refresh').send({
+      refreshToken: refreshTokenB,
+    });
+    expect(deviceBRefreshRes.status).toBe(401);
+    expect(deviceBRefreshRes.body.code).toBe(AuthErrorCode.REUSED_REFRESH_TOKEN);
+    expect(deviceBRefreshRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(deviceBRefreshRes.body)).not.toContain(refreshTokenB);
+    expect(JSON.stringify(deviceBRefreshRes.body)).not.toContain(refreshHashB.value);
+
+    const otherMemberRefreshRes = await request(app).post('/api/v1/auth/refresh').send({
+      refreshToken: otherRefreshToken,
+    });
+    expect(otherMemberRefreshRes.status).toBe(200);
+    expect(otherMemberRefreshRes.headers['set-cookie']).toBeUndefined();
+
+    // 7. 이전 원문 비밀번호 로그인 실패 (AC39, AC46)
+    const previousPasswordLoginRes = await request(app).post('/api/v1/auth/login').send({
+      email: 'multidevice@example.com',
+      rawPassword: initialRawPassword,
+    });
+    expect(previousPasswordLoginRes.status).toBe(401);
+    expect(previousPasswordLoginRes.body.code).toBe(AuthErrorCode.INVALID_CREDENTIALS);
+    expect(previousPasswordLoginRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(previousPasswordLoginRes.body)).not.toContain(initialRawPassword);
+
+    // 8. 신규 원문 비밀번호 로그인 성공 및 새 액세스 토큰으로 내 정보 조회 확인 (AC39, AC46)
+    nowMs = baseTimeMs + 60 * 1000;
+    const newPasswordLoginRes = await request(app).post('/api/v1/auth/login').send({
+      email: 'multidevice@example.com',
+      rawPassword: newRawPassword,
+    });
+    expect(newPasswordLoginRes.status).toBe(200);
+    expect(newPasswordLoginRes.body.tokenType).toBe('Bearer');
+    expect(newPasswordLoginRes.body.expiresInSeconds).toBe(1800);
+    expect(newPasswordLoginRes.body.refreshTokenExpiresInSeconds).toBe(1_209_600);
+    expect(newPasswordLoginRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(newPasswordLoginRes.body)).not.toContain(newRawPassword);
+    expect(JSON.stringify(newPasswordLoginRes.body)).not.toContain('passwordHash');
+
+    const freshAccessToken = newPasswordLoginRes.body.accessToken as string;
+    const freshRefreshToken = newPasswordLoginRes.body.refreshToken as string;
+    const freshRefreshHash = tokenHasher.hash(freshRefreshToken);
+    expect(JSON.stringify(newPasswordLoginRes.body)).not.toContain(freshRefreshHash.value);
+
+    const finalMeRes = await request(app)
+      .get('/api/v1/members/me')
+      .set('Authorization', `Bearer ${freshAccessToken}`);
+    expect(finalMeRes.status).toBe(200);
+    expect(finalMeRes.body).toEqual({
+      id: 1,
+      email: 'multidevice@example.com',
+      nickname: '변경된닉네임1',
+    });
+    expect(finalMeRes.headers['set-cookie']).toBeUndefined();
+    expect(JSON.stringify(finalMeRes.body)).not.toContain(newRawPassword);
+    expect(JSON.stringify(finalMeRes.body)).not.toContain('passwordHash');
   });
 });

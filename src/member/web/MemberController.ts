@@ -4,7 +4,19 @@ import { AuthException } from '../../auth/domain/AuthException.js';
 import { type AuthenticatedRequest } from '../../auth/web/authenticateJwt.js';
 import { type MemberService } from '../application/MemberService.js';
 import { toMemberResponse } from './MemberResponse.js';
-import { registerMemberRequestSchema } from './memberSchemas.js';
+import {
+  changeNicknameRequestSchema,
+  changePasswordRequestSchema,
+  registerMemberRequestSchema,
+} from './memberSchemas.js';
+
+function requireAuthenticatedMemberId(req: Request): number {
+  const memberId = (req as AuthenticatedRequest).authenticatedMemberId;
+  if (memberId === undefined) {
+    throw new AuthException(AuthErrorCode.AUTHENTICATION_REQUIRED);
+  }
+  return memberId;
+}
 
 export class MemberController {
   private readonly memberService: MemberService;
@@ -24,11 +36,26 @@ export class MemberController {
   };
 
   public getMe = async (req: Request, res: Response): Promise<void> => {
-    const memberId = (req as AuthenticatedRequest).authenticatedMemberId;
-    if (memberId === undefined) {
-      throw new AuthException(AuthErrorCode.AUTHENTICATION_REQUIRED);
-    }
+    const memberId = requireAuthenticatedMemberId(req);
     const result = await this.memberService.findById(memberId);
     res.status(200).json(toMemberResponse(result));
+  };
+
+  public changeNickname = async (req: Request, res: Response): Promise<void> => {
+    const memberId = requireAuthenticatedMemberId(req);
+    const request = changeNicknameRequestSchema.parse(req.body);
+    const result = await this.memberService.changeNickname(memberId, request.nickname);
+    res.status(200).json(toMemberResponse(result));
+  };
+
+  public changePassword = async (req: Request, res: Response): Promise<void> => {
+    const memberId = requireAuthenticatedMemberId(req);
+    const request = changePasswordRequestSchema.parse(req.body);
+    await this.memberService.changePassword(
+      memberId,
+      request.currentRawPassword,
+      request.newRawPassword,
+    );
+    res.status(204).send();
   };
 }

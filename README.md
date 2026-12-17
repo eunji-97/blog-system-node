@@ -49,6 +49,14 @@
 - [x] Phase 4: `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` API 및 통합 테스트 구현
 - [x] Phase 5: 10단계 전체 인증·재발급·재사용 탐지·로그아웃 무세션 E2E 검증, Docker MySQL `8.4` 통합 테스트 및 변이 테스트 100% 검증
 
+### 3차 확장: 회원 닉네임 수정 · 비밀번호 수정 (`AC34`–`AC46`)
+
+- [x] Phase 0: 회원 정보 수정 도메인(`R21`–`R24`), API 명세(`AC34`–`AC46`), ADR(`0007`), 구현 계획서 작성
+- [x] Phase 1: `Member.changeNickname()`, `MemberService.changeNickname()`, `PATCH /api/v1/members/me/nickname` API 및 멱등·중복 검증
+- [x] Phase 2: `Member.changePassword()`, `AsyncLocalStorage` 기반 `PrismaTransactionManager`, `MemberPasswordChangedEvent` 및 `RefreshTokenRevocationEventListener`(전 기기 리프레시 토큰 일괄 폐기), Pino `redact` 확장
+- [x] Phase 3: `MemberService.changePassword()`, `PATCH /api/v1/members/me/password` API(`204 No Content`), 조합 루트 연결 및 단위·API 통합 테스트
+- [x] Phase 4: 다중 기기 회원 프로필·비밀번호 수정 전체 무세션 E2E 검증, Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
+
 ---
 
 ## 문서 구조 (`docs/`)

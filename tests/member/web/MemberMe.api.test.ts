@@ -1,10 +1,13 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../../src/app.js';
+import { RefreshTokenRevocationEventListener } from '../../../src/auth/application/RefreshTokenRevocationEventListener.js';
 import { AuthErrorCode } from '../../../src/auth/domain/AuthErrorCode.js';
 import { BcryptPasswordHasher } from '../../../src/auth/infrastructure/BcryptPasswordHasher.js';
+import { InMemoryRefreshTokenRepository } from '../../../src/auth/infrastructure/InMemoryRefreshTokenRepository.js';
 import { JwtConfig } from '../../../src/auth/infrastructure/JwtConfig.js';
 import { JwtTokenProvider } from '../../../src/auth/infrastructure/JwtTokenProvider.js';
+import { NoopTransactionManager } from '../../../src/common/application/TransactionManager.js';
 import { MemberService } from '../../../src/member/application/MemberService.js';
 import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
 import { InMemoryMemberRepository } from '../../../src/member/infrastructure/InMemoryMemberRepository.js';
@@ -23,7 +26,12 @@ describe('GET /api/v1/members/me (내 정보 조회 API)', () => {
     memberRepository = new InMemoryMemberRepository();
     passwordHasher = new BcryptPasswordHasher(4);
     tokenProvider = new JwtTokenProvider(JwtConfig.create(secret, 1800), () => new Date(nowMs));
-    memberService = new MemberService(memberRepository, passwordHasher);
+    memberService = new MemberService(
+      memberRepository,
+      passwordHasher,
+      new NoopTransactionManager(),
+      new RefreshTokenRevocationEventListener(new InMemoryRefreshTokenRepository()),
+    );
 
     await memberService.register('  Me@Example.COM ', 'Password1!', '내정보회원1');
   });

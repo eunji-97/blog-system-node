@@ -89,6 +89,17 @@ export class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
     return Promise.resolve(revokedCount);
   }
 
+  public revokeAllByMemberId(memberId: number): Promise<number> {
+    let revokedCount = 0;
+    for (const [id, existing] of this.store.entries()) {
+      if (existing.memberId === memberId && !existing.revoked) {
+        this.store.set(id, cloneToken(id, existing, true));
+        revokedCount += 1;
+      }
+    }
+    return Promise.resolve(revokedCount);
+  }
+
   public clear(): void {
     this.store.clear();
     this.nextId = 1;
