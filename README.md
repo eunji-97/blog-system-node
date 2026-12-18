@@ -66,6 +66,15 @@
 - [x] Phase 4: `POST/GET/PATCH/DELETE /api/v1/posts` 웹 API 계층(`GET` 비회원 공개, 쓰기 JWT 보호), 앱·서버 조립 연결 및 API 통합 테스트 검증
 - [x] Phase 5: 회원·게시글 전체 무세션 E2E 검증(`PostFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
 
+### 5차 확장: 댓글 CRUD · 연쇄 삭제 (`AC63`–`AC76`)
+
+- [x] Phase 0: 댓글 도메인(`R33`–`R39`), API 명세(`AC63`–`AC76`), ADR(`0009`), 구현 계획서 작성
+- [x] Phase 1: `CommentErrorCode`, `CommentDomainException`, `CommentContent`, `Comment` 순수 도메인 엔티티 및 변이 테스트 100% 검증
+- [x] Phase 2: `CommentRepository` 포트, Prisma `comments` 마이그레이션(`20261218043955_add_comments`, `20261218054655_remove_foreign_keys` 무-FK 통일, `ADR-0010`) 및 `InMemoryCommentRepository`·`PrismaCommentRepository` MySQL 통합 검증
+- [x] Phase 3: `PostDeletedEvent`·`CommentDeletionEventListener`(DIP 연쇄 삭제), `CommentResult`, `CommentService` 4개 유스케이스 및 변이 테스트 100% 검증
+- [x] Phase 4: `POST/GET /api/v1/posts/:postId/comments`, `PATCH/DELETE /api/v1/comments/:commentId` 웹 API 계층, 앱·서버 조립 연결 및 API 통합 테스트 검증
+- [x] Phase 5: 회원·게시글·댓글 전체 무세션 E2E 검증(`CommentFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
+
 ---
 
 ## 문서 구조 (`docs/`)

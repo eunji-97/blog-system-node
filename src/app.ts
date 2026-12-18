@@ -4,6 +4,9 @@ import { type TokenProvider } from './auth/domain/TokenProvider.js';
 import { AuthController } from './auth/web/AuthController.js';
 import { createAuthenticateJwtMiddleware } from './auth/web/authenticateJwt.js';
 import { createAuthRouter } from './auth/web/authRouter.js';
+import { type CommentService } from './comment/application/CommentService.js';
+import { CommentController } from './comment/web/CommentController.js';
+import { createCommentRouter } from './comment/web/commentRouter.js';
 import { createErrorHandler, type ErrorLogger } from './common/web/errorHandler.js';
 import { type MemberService } from './member/application/MemberService.js';
 import { MemberController } from './member/web/MemberController.js';
@@ -17,6 +20,7 @@ export interface CreateAppOptions {
   readonly memberService?: MemberService;
   readonly authService?: AuthService;
   readonly postService?: PostService;
+  readonly commentService?: CommentService;
   readonly tokenProvider?: TokenProvider;
 }
 
@@ -48,6 +52,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
   if (options.postService !== undefined) {
     const postController = new PostController(options.postService);
     app.use('/api/v1/posts', createPostRouter(postController, authenticateJwt));
+  }
+
+  if (options.commentService !== undefined) {
+    const commentController = new CommentController(options.commentService);
+    app.use('/api/v1', createCommentRouter(commentController, authenticateJwt));
   }
 
   app.use(createErrorHandler(options.logger));

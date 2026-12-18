@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CommentDeletionEventListener } from '../../../src/comment/application/CommentDeletionEventListener.js';
+import { Comment } from '../../../src/comment/domain/Comment.js';
+import { CommentContent } from '../../../src/comment/domain/CommentContent.js';
+import { InMemoryCommentRepository } from '../../../src/comment/infrastructure/InMemoryCommentRepository.js';
+import { NoopTransactionManager } from '../../../src/common/application/TransactionManager.js';
 import { Email } from '../../../src/member/domain/Email.js';
 import { Member } from '../../../src/member/domain/Member.js';
 import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
@@ -292,6 +297,50 @@ describe('PostService', () => {
       await expect(postService.delete(ownerId, 0)).rejects.toMatchObject({
         errorCode: PostErrorCode.INVALID_POST_ID,
       });
+    });
+
+    it('게시글 삭제 시 트랜잭션 안에서 PostDeletedEvent를 발행해 소속 댓글을 함께 삭제한다 (R39)', async () => {
+      const commentRepository = new InMemoryCommentRepository();
+      const transactionManager = new NoopTransactionManager();
+      const runInTransactionSpy = vi.spyOn(transactionManager, 'runInTransaction');
+      const eventListener = new CommentDeletionEventListener(commentRepository);
+      const publishSpy = vi.spyOn(eventListener, 'publish');
+
+      const serviceWithEvents = new PostService(
+        postRepository,
+        memberRepository,
+        () => new Date(nowMs),
+        transactionManager,
+        eventListener,
+      );
+
+      const ownerId = await saveMember('cascade@example.com', '연쇄주인');
+      const otherId = await saveMember('other@example.com', '타인회원');
+      const post1 = await serviceWithEvents.create(ownerId, '삭제할 글', '본문');
+      const post2 = await serviceWithEvents.create(ownerId, '유지할 글', '본문');
+
+      await commentRepository.save(
+        Comment.create(post1.id, ownerId, CommentContent.create('삭제될 댓글'), new Date(nowMs)),
+      );
+      await commentRepository.save(
+        Comment.create(post2.id, otherId, CommentContent.create('유지될 댓글'), new Date(nowMs)),
+      );
+
+      await expect(serviceWithEvents.delete(otherId, post1.id)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_FORBIDDEN,
+      });
+      expect(publishSpy).not.toHaveBeenCalled();
+
+      await serviceWithEvents.delete(ownerId, post1.id);
+
+      expect(runInTransactionSpy).toHaveBeenCalledTimes(1);
+      expect(publishSpy).toHaveBeenCalledWith({ postId: post1.id });
+      expect(
+        (await commentRepository.findPageByPostId(post1.id, { page: 1, size: 10 })).totalElements,
+      ).toBe(0);
+      expect(
+        (await commentRepository.findPageByPostId(post2.id, { page: 1, size: 10 })).totalElements,
+      ).toBe(1);
     });
   });
 

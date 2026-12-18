@@ -1,3 +1,7 @@
+import {
+  NoopTransactionManager,
+  type TransactionManager,
+} from '../../common/application/TransactionManager.js';
 import { MemberDomainException } from '../../member/domain/MemberDomainException.js';
 import { MemberErrorCode } from '../../member/domain/MemberErrorCode.js';
 import { type MemberRepository } from '../../member/domain/MemberRepository.js';
@@ -7,6 +11,10 @@ import { PostDomainException } from '../domain/PostDomainException.js';
 import { PostErrorCode } from '../domain/PostErrorCode.js';
 import { type PostRepository } from '../domain/PostRepository.js';
 import { PostTitle } from '../domain/PostTitle.js';
+import {
+  NoopPostDeletedEventPublisher,
+  type PostDeletedEventPublisher,
+} from './PostDeletedEvent.js';
 import {
   type PostDetailResult,
   type PostPageResult,
@@ -41,15 +49,21 @@ export class PostService {
   private readonly postRepository: PostRepository;
   private readonly memberRepository: MemberRepository;
   private readonly clock: PostClock;
+  private readonly transactionManager: TransactionManager;
+  private readonly postDeletedEventPublisher: PostDeletedEventPublisher;
 
   public constructor(
     postRepository: PostRepository,
     memberRepository: MemberRepository,
     clock: PostClock = () => new Date(),
+    transactionManager: TransactionManager = new NoopTransactionManager(),
+    postDeletedEventPublisher: PostDeletedEventPublisher = new NoopPostDeletedEventPublisher(),
   ) {
     this.postRepository = postRepository;
     this.memberRepository = memberRepository;
     this.clock = clock;
+    this.transactionManager = transactionManager;
+    this.postDeletedEventPublisher = postDeletedEventPublisher;
   }
 
   public async create(
@@ -142,7 +156,10 @@ export class PostService {
       throw new PostDomainException(PostErrorCode.POST_FORBIDDEN);
     }
 
-    await this.postRepository.deleteById(postId);
+    await this.transactionManager.runInTransaction(async () => {
+      await this.postRepository.deleteById(postId);
+      await this.postDeletedEventPublisher.publish({ postId });
+    });
   }
 
   private async requirePost(postId: number): Promise<Post> {

@@ -8,6 +8,9 @@ import { JwtConfig } from './auth/infrastructure/JwtConfig.js';
 import { JwtTokenProvider } from './auth/infrastructure/JwtTokenProvider.js';
 import { PrismaRefreshTokenRepository } from './auth/infrastructure/PrismaRefreshTokenRepository.js';
 import { Sha256RefreshTokenHasher } from './auth/infrastructure/Sha256RefreshTokenHasher.js';
+import { CommentDeletionEventListener } from './comment/application/CommentDeletionEventListener.js';
+import { CommentService } from './comment/application/CommentService.js';
+import { PrismaCommentRepository } from './comment/infrastructure/PrismaCommentRepository.js';
 import { createLogger } from './common/infrastructure/logger.js';
 import { createPrismaClient } from './common/infrastructure/prisma.js';
 import { PrismaTransactionManager } from './common/infrastructure/PrismaTransactionManager.js';
@@ -28,10 +31,12 @@ const prisma = createPrismaClient();
 const transactionManager = new PrismaTransactionManager(prisma);
 const memberRepository = new PrismaMemberRepository(prisma);
 const postRepository = new PrismaPostRepository(prisma);
+const commentRepository = new PrismaCommentRepository(prisma);
 const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
 const passwordChangedEventPublisher = new RefreshTokenRevocationEventListener(
   refreshTokenRepository,
 );
+const postDeletedEventPublisher = new CommentDeletionEventListener(commentRepository);
 const passwordHasher = new BcryptPasswordHasher();
 const jwtConfig = JwtConfig.fromEnv();
 const tokenProvider = new JwtTokenProvider(jwtConfig);
@@ -53,9 +58,23 @@ const authService = new AuthService({
   refreshTokenHasher,
   refreshTokenExpirationSeconds: jwtConfig.refreshTokenExpirationSeconds,
 });
-const postService = new PostService(postRepository, memberRepository);
+const postService = new PostService(
+  postRepository,
+  memberRepository,
+  undefined,
+  transactionManager,
+  postDeletedEventPublisher,
+);
+const commentService = new CommentService(commentRepository, postRepository, memberRepository);
 
-const app = createApp({ logger, memberService, authService, postService, tokenProvider });
+const app = createApp({
+  logger,
+  memberService,
+  authService,
+  postService,
+  commentService,
+  tokenProvider,
+});
 
 app.listen(port, () => {
   logger.info({ port }, 'blog-system-node server started');

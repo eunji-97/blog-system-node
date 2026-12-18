@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Explain Diff — 5차 확장: 댓글 CRUD · 작성자 본인 인가 · 연쇄 삭제</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --bg-soft: #111c34;
+        --surface: #1e293b;
+        --surface-2: #263349;
+        --border: #334155;
+        --text: #e2e8f0;
+        --text-muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --green: #34d399;
+        --green-bg: rgba(52, 211, 153, 0.13);
+        --red: #f87171;
+        --red-bg: rgba(248, 113, 113, 0.14);
+        --amber: #fbbf24;
+        --amber-bg: rgba(251, 191, 36, 0.13);
+        --purple: #a78bfa;
+        --purple-bg: rgba(167, 139, 250, 0.14);
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard',
+          'Segoe UI', sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.72;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: rgba(15, 23, 42, 0.94);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .topbar-inner {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        font-weight: 700;
+        font-size: 15px;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .brand-badge {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-family: var(--mono);
+      }
+
+      .nav-links {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      .nav-links a {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+        padding: 6px 12px;
+        border-radius: 8px;
+        transition: background 0.15s, color 0.15s;
+      }
+
+      .nav-links a:hover,
+      .nav-links a.active {
+        background: var(--surface);
+        color: #f8fafc;
+        text-decoration: none;
+      }
+
+      .progress-meta {
+        font-size: 12px;
+        color: var(--text-muted);
+        font-family: var(--mono);
+      }
+
+      .progress-wrap {
+        width: 100%;
+        height: 3px;
+        background: var(--surface);
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--purple), var(--accent));
+        transition: width 0.1s linear;
+      }
+
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 36px 20px 88px;
+      }
+
+      .hero {
+        background: linear-gradient(135deg, rgba(167, 139, 250, 0.11), rgba(56, 189, 248, 0.08));
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 32px;
+        margin-bottom: 36px;
+      }
+
+      .hero-eyebrow {
+        display: inline-block;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 4px 10px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+
+      .hero h1 {
+        margin: 0 0 12px;
+        font-size: 28px;
+        line-height: 1.3;
+        color: #f8fafc;
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 15px;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      .stat-card {
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+
+      .stat-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 4px;
+      }
+
+      .stat-value {
+        font-family: var(--mono);
+        font-size: 20px;
+        font-weight: 700;
+        color: #f8fafc;
+      }
+
+      .stat-value .plus {
+        color: var(--green);
+      }
+
+      .stat-value .minus {
+        color: var(--red);
+      }
+
+      .stat-sub {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+
+      section.chapter {
+        margin-top: 52px;
+        scroll-margin-top: 84px;
+      }
+
+      .chapter-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .chapter-num {
+        font-family: var(--mono);
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--bg);
+        background: var(--accent);
+        padding: 3px 10px;
+        border-radius: 8px;
+      }
+
+      .chapter-header h2 {
+        margin: 0;
+        font-size: 22px;
+        color: #f8fafc;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 24px;
+        margin-bottom: 18px;
+      }
+
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 17px;
+        color: #f8fafc;
+      }
+
+      .card p {
+        margin: 0 0 12px;
+      }
+
+      .card p:last-child {
+        margin-bottom: 0;
+      }
+
+      .pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0;
+      }
+
+      .pill {
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text);
+      }
+
+      .pill.accent {
+        border-color: rgba(56, 189, 248, 0.4);
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .pill.green {
+        border-color: rgba(52, 211, 153, 0.4);
+        background: var(--green-bg);
+        color: var(--green);
+      }
+
+      .pill.purple {
+        border-color: rgba(167, 139, 250, 0.4);
+        background: var(--purple-bg);
+        color: var(--purple);
+      }
+
+      .callout {
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-top: 14px;
+        border-left: 4px solid var(--accent);
+        background: rgba(56, 189, 248, 0.08);
+        font-size: 14px;
+      }
+
+      .callout.warn {
+        border-left-color: var(--amber);
+        background: var(--amber-bg);
+      }
+
+      .callout.sec {
+        border-left-color: var(--purple);
+        background: var(--purple-bg);
+      }
+
+      .callout.ok {
+        border-left-color: var(--green);
+        background: var(--green-bg);
+      }
+
+      .callout-title {
+        font-weight: 700;
+        color: #f8fafc;
+        margin-bottom: 4px;
+        font-size: 14px;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg-soft);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+
+      th,
+      td {
+        padding: 10px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--surface);
+        color: #f8fafc;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      code {
+        font-family: var(--mono);
+        font-size: 0.9em;
+        background: rgba(15, 23, 42, 0.75);
+        border: 1px solid rgba(51, 65, 85, 0.8);
+        padding: 1px 6px;
+        border-radius: 6px;
+        color: #e0f2fe;
+      }
+
+      .tag-new {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--green);
+        background: var(--green-bg);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      .tag-mod {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--amber);
+        background: var(--amber-bg);
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      .diff-stat-plus {
+        font-family: var(--mono);
+        color: var(--green);
+        font-weight: 600;
+      }
+
+      .diff-stat-minus {
+        font-family: var(--mono);
+        color: var(--red);
+        font-weight: 600;
+      }
+
+      .diagram-box {
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px;
+        margin: 18px 0;
+        overflow-x: auto;
+      }
+
+      .diagram-caption {
+        font-size: 13px;
+        color: var(--text-muted);
+        margin-top: 10px;
+        text-align: center;
+      }
+
+      .idea-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 14px;
+        margin-top: 14px;
+      }
+
+      .idea-card {
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 18px;
+      }
+
+      .idea-card h4 {
+        margin: 0 0 8px;
+        font-size: 15px;
+        color: var(--accent);
+      }
+
+      .idea-card p {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text);
+      }
+
+      .walkthrough-block {
+        scroll-margin-top: 84px;
+      }
+
+      .wt-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .wt-badge {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--purple);
+        background: var(--purple-bg);
+        border: 1px solid rgba(167, 139, 250, 0.35);
+        padding: 2px 10px;
+        border-radius: 999px;
+      }
+
+      .diff-block {
+        margin: 14px 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #0b1220;
+      }
+
+      .diff-file-header {
+        background: var(--surface-2);
+        padding: 7px 14px;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: #cbd5e1;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .diff-pre {
+        margin: 0;
+        padding: 10px 0;
+        overflow-x: auto;
+        font-family: var(--mono);
+        font-size: 12.5px;
+        line-height: 1.55;
+      }
+
+      .dl {
+        display: block;
+        padding: 0 14px;
+        white-space: pre;
+      }
+
+      .dl-add {
+        background: var(--green-bg);
+        color: #a7f3d0;
+      }
+
+      .dl-del {
+        background: var(--red-bg);
+        color: #fecaca;
+      }
+
+      .dl-ctx {
+        color: #cbd5e1;
+      }
+
+      .dl-hunk {
+        color: var(--accent);
+        background: rgba(56, 189, 248, 0.08);
+      }
+
+      .quiz-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 24px;
+        margin-bottom: 18px;
+      }
+
+      .quiz-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+
+      .quiz-qnum {
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 3px 9px;
+        border-radius: 999px;
+      }
+
+      .quiz-perspective {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .quiz-question {
+        font-size: 16px;
+        font-weight: 600;
+        color: #f8fafc;
+        margin: 0 0 14px;
+      }
+
+      .options {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      .option-label {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 11px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--bg-soft);
+        cursor: pointer;
+        font-size: 14px;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      .option-label:hover {
+        border-color: var(--accent);
+        background: rgba(56, 189, 248, 0.06);
+      }
+
+      .option-label input[type='radio'] {
+        margin-top: 4px;
+        accent-color: var(--accent);
+        flex-shrink: 0;
+      }
+
+      .option-label.correct-choice {
+        border-color: var(--green);
+        background: var(--green-bg);
+      }
+
+      .option-label.wrong-choice {
+        border-color: var(--red);
+        background: var(--red-bg);
+      }
+
+      .quiz-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        font-family: var(--sans);
+        font-size: 13.5px;
+        font-weight: 600;
+        padding: 8px 16px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: opacity 0.15s, transform 0.05s;
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        background: var(--accent);
+        color: #082f49;
+      }
+
+      .btn-secondary {
+        background: var(--surface-2);
+        color: var(--text);
+        border-color: var(--border);
+      }
+
+      .btn-large {
+        padding: 11px 22px;
+        font-size: 15px;
+      }
+
+      .feedback {
+        display: none;
+        margin-top: 14px;
+        padding: 13px 16px;
+        border-radius: 10px;
+        font-size: 14px;
+        border: 1px solid var(--border);
+      }
+
+      .feedback.show {
+        display: block;
+      }
+
+      .feedback.ok {
+        background: var(--green-bg);
+        border-color: rgba(52, 211, 153, 0.45);
+      }
+
+      .feedback.ng {
+        background: var(--red-bg);
+        border-color: rgba(248, 113, 113, 0.45);
+      }
+
+      .feedback-title {
+        font-weight: 700;
+        margin-bottom: 4px;
+        color: #f8fafc;
+      }
+
+      .feedback-link {
+        display: inline-block;
+        margin-top: 6px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .gate-controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 22px 0 18px;
+      }
+
+      .gate-banner {
+        display: none;
+        border-radius: 14px;
+        padding: 22px 24px;
+        border: 2px solid var(--border);
+        margin-top: 12px;
+      }
+
+      .gate-banner.show {
+        display: block;
+      }
+
+      .gate-banner.pass {
+        background: rgba(52, 211, 153, 0.12);
+        border-color: var(--green);
+      }
+
+      .gate-banner.hold {
+        background: rgba(248, 113, 113, 0.12);
+        border-color: var(--red);
+      }
+
+      .gate-status {
+        font-family: var(--mono);
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin-bottom: 6px;
+      }
+
+      .gate-banner.pass .gate-status {
+        color: var(--green);
+      }
+
+      .gate-banner.hold .gate-status {
+        color: var(--red);
+      }
+
+      .gate-banner h3 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        color: #f8fafc;
+      }
+
+      .review-list {
+        margin: 12px 0 0;
+        padding-left: 20px;
+      }
+
+      .review-list li {
+        margin-bottom: 6px;
+      }
+
+      footer {
+        margin-top: 64px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--text-muted);
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span>Explain Diff</span>
+          <span class="brand-badge">5차 확장 · Phase 0–5</span>
+        </div>
+        <nav class="nav-links" aria-label="문서 목차">
+          <a href="#context" data-nav="context">1. 맥락</a>
+          <a href="#intuition" data-nav="intuition">2. 직관</a>
+          <a href="#walkthrough" data-nav="walkthrough">3. 해설</a>
+          <a href="#quiz" data-nav="quiz">4. PR 게이트 퀴즈</a>
+        </nav>
+        <div class="progress-meta" id="progress-meta">읽기 0% · 퀴즈 0/5</div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero">
+        <span class="hero-eyebrow">blog-system-node · Working Tree Diff (after 57e889f)</span>
+        <h1>댓글(Comment) CRUD · 작성자 본인 인가 · 작성순 페이징 · 연쇄 삭제</h1>
+        <p>
+          게시글에 달리는 댓글 도메인 슬라이스(<code>src/comment/</code>)를 신설하고,
+          작성순(<code>ASC</code>) 공개 목록 조회·댓글 작성자 본인 인가(<code>403 COMMENT_FORBIDDEN</code>)·
+          게시글 삭제 시 소속 댓글 연쇄 삭제(MySQL <code>ON DELETE CASCADE</code> + DIP
+          <code>PostDeletedEvent</code>)를 순환 의존 0건으로 구현한 5차 확장 학습 문서입니다.
+        </p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">변경 파일 수</div>
+            <div class="stat-value">36 files</div>
+            <div class="stat-sub">수정 7 · 신규 29</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">코드 증감 (Working Tree)</div>
+            <div class="stat-value">
+              <span class="plus">+2,878</span> / <span class="minus">-13</span>
+            </div>
+            <div class="stat-sub">tracked +317/-13 · new +2,561</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">자동화 테스트</div>
+            <div class="stat-value">377 + 14</div>
+            <div class="stat-sub">단위·API·E2E 377 · MySQL 14</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Stryker 변이 점수</div>
+            <div class="stat-value" style="color: var(--green)">100.00%</div>
+            <div class="stat-sub">561 killed · 0 survived</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">아키텍처 경계</div>
+            <div class="stat-value" style="color: var(--green)">0 violations</div>
+            <div class="stat-sub">90 modules · 267 deps</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           SECTION 1: CONTEXT
+           ========================================================= -->
+      <section class="chapter" id="context">
+        <div class="chapter-header">
+          <span class="chapter-num">01</span>
+          <h2>맥락 (Context)</h2>
+        </div>
+
+        <div class="card">
+          <h3>해결하려는 문제와 배경</h3>
+          <p>
+            4차 확장(커밋 <code>57e889f</code>)에서 게시글(Post) CRUD를 완성한 데 이어, 독자와
+            작성자가 게시글 아래에서 소통할 수 있는 <strong>댓글(Comment)</strong> 기능을
+            도입했습니다.
+          </p>
+          <p>
+            댓글 기능은 <code>comment</code>가 <code>post</code>와 <code>member</code> 두 슬라이스에
+            동시에 의존하는 첫 기능입니다. 특히 <strong>"게시글이 삭제될 때 소속 댓글도 함께
+            삭제한다(<code>R39</code>)"</strong>는 요구사항을 구현할 때, <code>PostService</code>가
+            <code>CommentRepository</code>를 직접 호출하면 <code>post ↔ comment</code> 순환 의존이
+            생깁니다. 이를 피하면서 MySQL과 인메모리 테스트의 동작을 100% 일치시키는 것이 이번
+            설계의 핵심 과제였습니다.
+          </p>
+          <div class="pill-row">
+            <span class="pill accent">R33–R39 (docs/domain/05-comment.md)</span>
+            <span class="pill green">AC63–AC76 (docs/spec/05-comment.md)</span>
+            <span class="pill purple"
+              >ADR-0009 (docs/adr/0009-comment-crud-and-cascade-delete.md)</span
+            >
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>추가된 4개 API와 인수 조건 요약</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>기능</th>
+                  <th>엔드포인트</th>
+                  <th>인증 · 인가</th>
+                  <th>정상 응답</th>
+                  <th>핵심 규칙 · 인수 조건</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>댓글 작성</td>
+                  <td><code>POST /api/v1/posts/:postId/comments</code></td>
+                  <td>Bearer JWT 필수</td>
+                  <td><code>201 Created</code></td>
+                  <td>
+                    본문 서식 보존 1–1,000자(<code>R33</code>, <code>R34</code>), 미존재 게시글
+                    <code>404 POST_NOT_FOUND</code>, 미존재 회원 <code>404 MEMBER_NOT_FOUND</code>(<code>AC63</code>–<code>AC66</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <td>댓글 목록 조회</td>
+                  <td><code>GET /api/v1/posts/:postId/comments</code></td>
+                  <td>공개 (비회원 허용)</td>
+                  <td><code>200 OK</code> (페이지네이션)</td>
+                  <td>
+                    작성순(<code>createdAt ASC, id ASC</code>), 기본 <code>page=1</code>·<code>size=10</code>(최대 <code>50</code>),
+                    미존재 게시글 <code>404 POST_NOT_FOUND</code>(<code>AC67</code>–<code>AC70</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <td>댓글 수정</td>
+                  <td><code>PATCH /api/v1/comments/:commentId</code></td>
+                  <td>JWT 필수 · 댓글 작성자 본인</td>
+                  <td><code>200 OK</code></td>
+                  <td>
+                    타인(게시글 작성자 포함) <code>403 COMMENT_FORBIDDEN</code>(<code>AC72</code>),
+                    본문·<code>updatedAt</code> 갱신(<code>AC71</code>)
+                  </td>
+                </tr>
+                <tr>
+                  <td>댓글 삭제</td>
+                  <td><code>DELETE /api/v1/comments/:commentId</code></td>
+                  <td>JWT 필수 · 댓글 작성자 본인</td>
+                  <td><code>204 No Content</code></td>
+                  <td>
+                    영구 하드 삭제(<code>AC74</code>), 타인(게시글 작성자 포함) <code>403 COMMENT_FORBIDDEN</code>(<code>AC75</code>),
+                    게시글 삭제 시 소속 댓글 연쇄 삭제(<code>AC76</code>)
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>변경 파일 요약 (36 files · +2,878 / -13)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>영역</th>
+                  <th>파일 경로</th>
+                  <th>상태</th>
+                  <th>증감</th>
+                  <th>역할</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>도메인 (`comment`)</td>
+                  <td><code>src/comment/domain/{CommentErrorCode,CommentDomainException,CommentContent,Comment,CommentRepository}.ts</code></td>
+                  <td><span class="tag-new">NEW (5)</span></td>
+                  <td><span class="diff-stat-plus">+224</span></td>
+                  <td>댓글 값 객체(1–1,000자), 순수 엔티티(`isOwnedBy`), 오류 코드, 저장소 포트</td>
+                </tr>
+                <tr>
+                  <td>DB · 마이그레이션</td>
+                  <td><code>prisma/schema.prisma</code>, <code>prisma/migrations/20261218043955_add_comments/migration.sql</code></td>
+                  <td><span class="tag-mod">MOD</span> / <span class="tag-new">NEW</span></td>
+                  <td><span class="diff-stat-plus">+45</span> <span class="diff-stat-minus">-11</span></td>
+                  <td><code>comments</code> 테이블, <code>fk_comments_post_id</code>(<code>ON DELETE CASCADE</code>), 복합 인덱스</td>
+                </tr>
+                <tr>
+                  <td>인프라 (`comment`)</td>
+                  <td><code>src/comment/infrastructure/{InMemoryCommentRepository,PrismaCommentRepository}.ts</code></td>
+                  <td><span class="tag-new">NEW (2)</span></td>
+                  <td><span class="diff-stat-plus">+171</span></td>
+                  <td>작성순 오프셋 페이징, 방어 복제, <code>deleteAllByPostId()</code>, <code>resolvePrismaClient()</code></td>
+                </tr>
+                <tr>
+                  <td>연쇄 이벤트 · 서비스</td>
+                  <td>
+                    <code>src/post/application/{PostDeletedEvent,PostService}.ts</code>,
+                    <code>src/comment/application/{CommentDeletionEventListener,CommentResult,CommentService}.ts</code>
+                  </td>
+                  <td><span class="tag-new">NEW (4)</span> / <span class="tag-mod">MOD (1)</span></td>
+                  <td><span class="diff-stat-plus">+261</span> <span class="diff-stat-minus">-1</span></td>
+                  <td>DIP 기반 <code>PostDeletedEvent</code> 연쇄 삭제, 댓글 4개 유스케이스, N+1 방지 일괄 닉네임 조합</td>
+                </tr>
+                <tr>
+                  <td>웹 · 조립</td>
+                  <td>
+                    <code>src/comment/web/{commentSchemas,CommentResponse,CommentController,commentRouter}.ts</code>,
+                    <code>src/app.ts</code>, <code>src/server.ts</code>
+                  </td>
+                  <td><span class="tag-new">NEW (4)</span> / <span class="tag-mod">MOD (2)</span></td>
+                  <td><span class="diff-stat-plus">+231</span> <span class="diff-stat-minus">-1</span></td>
+                  <td>Zod v4 경계 검증, <code>/api/v1</code> 독립 마운트, 조합 루트 리스너 연결</td>
+                </tr>
+                <tr>
+                  <td>테스트 (10 files)</td>
+                  <td><code>tests/comment/**</code> (9 신규), <code>tests/post/application/PostService.test.ts</code> (1 수정)</td>
+                  <td><span class="tag-new">NEW</span> / <span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+1,519</span></td>
+                  <td>도메인·서비스·저장소 단위, MySQL <code>CASCADE</code> 통합, API(12블록), 전체 E2E</td>
+                </tr>
+                <tr>
+                  <td>문서 (6 files)</td>
+                  <td><code>docs/{domain,spec,adr,plan,journal}/</code>, <code>README.md</code></td>
+                  <td><span class="tag-new">NEW</span> / <span class="tag-mod">MOD</span></td>
+                  <td><span class="diff-stat-plus">+427</span></td>
+                  <td>5차 확장 도메인·명세·ADR-0009·계획·일지·README 동기화</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SECTION 2: INTUITION
+           ========================================================= -->
+      <section class="chapter" id="intuition">
+        <div class="chapter-header">
+          <span class="chapter-num">02</span>
+          <h2>직관 (Intuition)</h2>
+        </div>
+
+        <div class="card">
+          <h3>한눈에 보는 3가지 핵심 설계 아이디어</h3>
+          <div class="idea-grid">
+            <div class="idea-card">
+              <h4>1. 하이브리드 REST 경로 &amp; 라우터 무결합</h4>
+              <p>
+                생성·목록은 소속 게시글을 드러내는 <code>/api/v1/posts/:postId/comments</code>로,
+                단건 수정·삭제는 전역 고유 키 직결 경로 <code>/api/v1/comments/:commentId</code>로
+                설계했습니다. <code>commentRouter</code>를 <code>/api/v1</code>에 마운트해
+                <code>postRouter</code>를 전혀 수정하지 않았습니다.
+              </p>
+            </div>
+            <div class="idea-card">
+              <h4>2. 이중 연쇄 삭제 (CASCADE + DIP 이벤트)</h4>
+              <p>
+                MySQL에는 <code>ON DELETE CASCADE</code>를 걸어 DB 무결성을 지키고, 동시에
+                <code>PostDeletedEvent</code>(<code>post</code> 정의) ←
+                <code>CommentDeletionEventListener</code>(<code>comment</code> 구현)를
+                <code>TransactionManager</code> 안에서 실행합니다. 순환 의존 0건으로 MySQL과
+                인메모리 테스트가 100% 똑같이 동작합니다.
+              </p>
+            </div>
+            <div class="idea-card">
+              <h4>3. 대화순(ASC) · 단일 소유권 · N+1 방지</h4>
+              <p>
+                댓글은 시간순 대화 흐름(<code>createdAt ASC, id ASC</code>)으로 정렬하고,
+                <strong>게시글 작성자라도 타인의 댓글은 수정·삭제 불가(<code>403</code>)</strong>로
+                단일 소유권을 명확히 했습니다. 4차 확장의 <code>MemberRepository.findAllByIds()</code>를
+                그대로 재사용해 N+1 쿼리도 차단했습니다.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <svg
+            viewBox="0 0 980 390"
+            width="100%"
+            height="auto"
+            role="img"
+            aria-label="댓글 슬라이스 단방향 의존성 및 게시글 삭제 시 DIP 이벤트 + CASCADE 연쇄 삭제 흐름도"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+              </marker>
+              <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+              </marker>
+              <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+              </marker>
+            </defs>
+
+            <!-- LEFT: Dependency Direction -->
+            <rect x="16" y="14" width="286" height="360" rx="12" fill="#111c34" stroke="#334155" stroke-width="1.5" />
+            <text x="34" y="42" fill="#94a3b8" font-size="13" font-weight="700" font-family="monospace">
+              SLICE DEPENDENCY (순환 0건)
+            </text>
+
+            <rect x="44" y="68" width="230" height="62" rx="9" fill="#1e293b" stroke="#a78bfa" />
+            <text x="58" y="92" fill="#f8fafc" font-size="13" font-weight="700">src/comment/ (신규)</text>
+            <text x="58" y="112" fill="#e9d5ff" font-size="11">PostDeletedEventListener 구현</text>
+
+            <rect x="44" y="170" width="230" height="62" rx="9" fill="#1e293b" stroke="#38bdf8" />
+            <text x="58" y="194" fill="#f8fafc" font-size="13" font-weight="700">src/post/</text>
+            <text x="58" y="214" fill="#bae6fd" font-size="11">PostDeletedEventPublisher 정의</text>
+
+            <rect x="44" y="274" width="230" height="62" rx="9" fill="#1e293b" stroke="#34d399" />
+            <text x="58" y="298" fill="#f8fafc" font-size="13" font-weight="700">src/member/</text>
+            <text x="58" y="318" fill="#a7f3d0" font-size="11">findAllByIds() N+1 방지 공유</text>
+
+            <line x1="120" y1="130" x2="120" y2="166" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#arr-purple)" />
+            <line x1="120" y1="232" x2="120" y2="270" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr-blue)" />
+            <path d="M 240 130 C 266 185, 266 225, 240 272" fill="none" stroke="#34d399" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-green)" />
+            <text x="200" y="154" fill="#94a3b8" font-size="10.5" font-family="monospace">comment → post, member</text>
+
+            <!-- RIGHT: Cascade Delete Flow -->
+            <rect x="322" y="14" width="642" height="360" rx="12" fill="#111c34" stroke="#38bdf8" stroke-width="1.5" />
+            <text x="342" y="42" fill="#38bdf8" font-size="13" font-weight="700" font-family="monospace">
+              DELETE /api/v1/posts/:postId — 단일 트랜잭션 연쇄 삭제 흐름
+            </text>
+
+            <rect
+              x="340"
+              y="60"
+              width="606"
+              height="218"
+              rx="10"
+              fill="rgba(52, 211, 153, 0.06)"
+              stroke="#34d399"
+              stroke-width="1.5"
+              stroke-dasharray="6 4"
+            />
+            <text x="356" y="81" fill="#34d399" font-size="11.5" font-weight="700" font-family="monospace">
+              TransactionManager.runInTransaction() — AsyncLocalStorage&lt;tx&gt;
+            </text>
+
+            <rect x="356" y="98" width="184" height="72" rx="9" fill="#1e293b" stroke="#38bdf8" />
+            <text x="368" y="120" fill="#f8fafc" font-size="12.5" font-weight="700">PostService.delete()</text>
+            <text x="368" y="139" fill="#cbd5e1" font-size="11">1. deleteById(postId)</text>
+            <text x="368" y="156" fill="#cbd5e1" font-size="11">2. publish({ postId })</text>
+
+            <rect x="574" y="98" width="160" height="72" rx="9" fill="#1e293b" stroke="#a78bfa" stroke-dasharray="4 3" />
+            <text x="586" y="118" fill="#a78bfa" font-size="10.8" font-family="monospace">&lt;&lt;interface&gt;&gt;</text>
+            <text x="586" y="136" fill="#f8fafc" font-size="11.5" font-weight="700">PostDeletedEvent</text>
+            <text x="586" y="153" fill="#f8fafc" font-size="11.5" font-weight="700">Publisher</text>
+
+            <rect x="764" y="98" width="166" height="72" rx="9" fill="#1e293b" stroke="#a78bfa" />
+            <text x="774" y="118" fill="#a78bfa" font-size="10.8" font-family="monospace">comment/application</text>
+            <text x="774" y="136" fill="#f8fafc" font-size="11.5" font-weight="700">CommentDeletion</text>
+            <text x="774" y="153" fill="#f8fafc" font-size="11.5" font-weight="700">EventListener</text>
+
+            <rect x="356" y="198" width="268" height="62" rx="9" fill="#1e293b" stroke="#34d399" />
+            <text x="370" y="220" fill="#f8fafc" font-size="12" font-weight="700">PostRepository.deleteById()</text>
+            <text x="370" y="240" fill="#a7f3d0" font-size="11">MySQL: ON DELETE CASCADE 즉시 동작</text>
+
+            <rect x="652" y="198" width="278" height="62" rx="9" fill="#1e293b" stroke="#fbbf24" />
+            <text x="666" y="220" fill="#f8fafc" font-size="12" font-weight="700">CommentRepository.deleteAllByPostId()</text>
+            <text x="666" y="240" fill="#fde68a" font-size="11">InMemory: 소속 댓글 삭제 · MySQL: 0건 멱등</text>
+
+            <rect x="356" y="298" width="574" height="58" rx="10" fill="#0b1220" stroke="#34d399" />
+            <text x="378" y="322" fill="#34d399" font-size="13" font-weight="700">
+              결과: MySQL 통합 테스트 &amp; 인메모리 단위·E2E 테스트가 100% 동일하게 동작
+            </text>
+            <text x="378" y="342" fill="#cbd5e1" font-size="11.5">
+              게시글 삭제 후 잔여 댓글 0건 + GET /api/v1/posts/:postId/comments → 404 POST_NOT_FOUND
+            </text>
+
+            <line x1="540" y1="134" x2="570" y2="134" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arr-blue)" />
+            <line x1="764" y1="134" x2="738" y2="134" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arr-purple)" />
+            <line x1="448" y1="170" x2="448" y2="194" stroke="#34d399" stroke-width="1.8" marker-end="url(#arr-green)" />
+            <line x1="847" y1="170" x2="847" y2="194" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arr-amber)" />
+          </svg>
+          <div class="diagram-caption">
+            <strong>핵심 포인트:</strong> 3차 확장의 <code>MemberPasswordChangedEvent</code>와
+            동일한 DIP 이벤트 패턴을 <code>PostDeletedEvent</code>에 재적용하여, 순환 의존 없이
+            MySQL(<code>ON DELETE CASCADE</code>)과 인메모리 저장소의 연쇄 삭제를 완벽히 일치시켰습니다.
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SECTION 3: WALKTHROUGH
+           ========================================================= -->
+      <section class="chapter" id="walkthrough">
+        <div class="chapter-header">
+          <span class="chapter-num">03</span>
+          <h2>해설 (Walkthrough)</h2>
+        </div>
+
+        <!-- WT-1 -->
+        <article class="card walkthrough-block" id="wt-1">
+          <div class="wt-header">
+            <h3>3.1 댓글 도메인: <code>CommentContent</code>, <code>Comment</code>, <code>CommentErrorCode</code></h3>
+            <span class="wt-badge">#wt-1 · Domain Layer</span>
+          </div>
+          <p>
+            <code>CommentContent</code>는 줄바꿈·들여쓰기 등 원문 서식을 보존하면서 공백만으로
+            이루어진 입력을 막고 1–1,000자 길이를 강제합니다. <code>Comment</code> 엔티티는
+            <code>commentId</code>, <code>postId</code>, <code>authorId</code> 모두
+            <code>Number.isSafeInteger()</code>로 검증하며, <code>isOwnedBy()</code>로 댓글 작성자
+            본인 여부만 판별합니다(게시글 작성자 권한과 분리).
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/comment/domain/CommentContent.ts &amp; Comment.ts (NEW)</span>
+              <span>+31 / +125</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+  public static create(rawValue: string): CommentContent {</span>
+<span class="dl dl-add">+    if (rawValue.trim().length &lt; CommentContent.MIN_LENGTH || rawValue.length &gt; CommentContent.MAX_LENGTH) {</span>
+<span class="dl dl-add">+      throw new CommentDomainException(CommentErrorCode.INVALID_COMMENT_CONTENT);</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    return new CommentContent(rawValue);</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-hunk">--- src/comment/domain/Comment.ts ---</span>
+<span class="dl dl-add">+  public update(newContent: CommentContent, updatedAt: Date): void {</span>
+<span class="dl dl-add">+    validateTimestamps(this.createdAt, updatedAt);</span>
+<span class="dl dl-add">+    this._content = newContent;</span>
+<span class="dl dl-add">+    this._updatedAt = new Date(updatedAt.getTime());</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+  public isOwnedBy(actorMemberId: number): boolean {</span>
+<span class="dl dl-add">+    return this.authorId === actorMemberId;</span>
+<span class="dl dl-add">+  }</span></pre>
+          </div>
+        </article>
+
+        <!-- WT-2 -->
+        <article class="card walkthrough-block" id="wt-2">
+          <div class="wt-header">
+            <h3>3.2 Prisma <code>comments</code> 마이그레이션(<code>ON DELETE CASCADE</code>)과 저장소</h3>
+            <span class="wt-badge">#wt-2 · Persistence &amp; Migration</span>
+          </div>
+          <p>
+            <code>comments</code> 테이블에 <code>fk_comments_post_id</code>(<code>ON DELETE CASCADE</code>)와
+            <code>idx_comments_post_created_at_id (post_id, created_at, id)</code> 복합 인덱스를
+            정의해 특정 게시글의 작성순 페이징 조회가 파일소트 없이 인덱스를 타도록 설계했습니다.
+            마이그레이션 <code>20261218043955_add_comments</code>는 <code>blogdb</code>와
+            <code>blogdb_test</code> 양쪽에 적용했습니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>prisma/migrations/20261218043955_add_comments/migration.sql (NEW)</span>
+              <span>+19</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+CREATE TABLE `comments` (</span>
+<span class="dl dl-add">+    `id` INTEGER NOT NULL AUTO_INCREMENT,</span>
+<span class="dl dl-add">+    `post_id` INTEGER NOT NULL,</span>
+<span class="dl dl-add">+    `author_id` INTEGER NOT NULL,</span>
+<span class="dl dl-add">+    `content` VARCHAR(1000) NOT NULL,</span>
+<span class="dl dl-add">+    `created_at` DATETIME(3) NOT NULL,</span>
+<span class="dl dl-add">+    `updated_at` DATETIME(3) NOT NULL,</span>
+<span class="dl dl-add">+    INDEX `idx_comments_post_created_at_id`(`post_id`, `created_at`, `id`),</span>
+<span class="dl dl-add">+    INDEX `idx_comments_author_id`(`author_id`),</span>
+<span class="dl dl-add">+    PRIMARY KEY (`id`)</span>
+<span class="dl dl-add">+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+ALTER TABLE `comments` ADD CONSTRAINT `fk_comments_post_id`</span>
+<span class="dl dl-add">+  FOREIGN KEY (`post_id`) REFERENCES `posts`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;</span></pre>
+          </div>
+        </article>
+
+        <!-- WT-3 -->
+        <article class="card walkthrough-block" id="wt-3">
+          <div class="wt-header">
+            <h3>3.3 게시글 삭제 연쇄 이벤트(<code>PostDeletedEvent</code> + <code>CommentDeletionEventListener</code>)</h3>
+            <span class="wt-badge">#wt-3 · Cross-Slice Event (DIP)</span>
+          </div>
+          <p>
+            <code>PostService</code> 생성자에 기본값이 있는 <code>transactionManager</code>와
+            <code>postDeletedEventPublisher</code>를 추가해 기존 테스트를 깨뜨리지 않고 확장했습니다.
+            <code>PostService.delete()</code>는 트랜잭션 안에서 <code>deleteById(postId)</code> 직후
+            <code>publish({ postId })</code>를 호출하고, <code>CommentDeletionEventListener</code>가
+            <code>deleteAllByPostId(postId)</code>를 실행합니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/post/application/PostService.ts &amp; CommentDeletionEventListener.ts</span>
+              <span>+18/-1 · +21</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-ctx">   public async delete(actorMemberId: number, postId: number): Promise&lt;void&gt; {</span>
+<span class="dl dl-ctx">     validatePostId(postId);</span>
+<span class="dl dl-ctx">     const post = await this.requirePost(postId);</span>
+<span class="dl dl-ctx">     if (!post.isOwnedBy(actorMemberId)) {</span>
+<span class="dl dl-ctx">       throw new PostDomainException(PostErrorCode.POST_FORBIDDEN);</span>
+<span class="dl dl-ctx">     }</span>
+<span class="dl dl-del">-    await this.postRepository.deleteById(postId);</span>
+<span class="dl dl-add">+    await this.transactionManager.runInTransaction(async () =&gt; {</span>
+<span class="dl dl-add">+      await this.postRepository.deleteById(postId);</span>
+<span class="dl dl-add">+      await this.postDeletedEventPublisher.publish({ postId });</span>
+<span class="dl dl-add">+    });</span>
+<span class="dl dl-ctx">   }</span></pre>
+          </div>
+
+          <div class="callout ok">
+            <div class="callout-title">왜 MySQL <code>ON DELETE CASCADE</code>가 있는데 이벤트 리스너도 두었는가?</div>
+            <code>blog-system-node</code>는 빠른 단위·API·E2E·변이 테스트를 위해
+            <code>InMemory*Repository</code>를 사용합니다. 인메모리 Map에는 DB 외래 키의
+            <code>ON DELETE CASCADE</code> 기능이 없기 때문에, 이벤트 리스너가 없으면 인메모리
+            E2E에서 게시글을 지워도 댓글이 고아로 남게 됩니다. 이벤트 리스너를 병행하면 MySQL에서는
+            <code>deleteMany</code>가 0건 안전 멱등으로 끝나고, 인메모리에서는 소속 댓글이 정확히
+            삭제되어 두 환경의 동작이 100% 일치합니다.
+          </div>
+        </article>
+
+        <!-- WT-4 -->
+        <article class="card walkthrough-block" id="wt-4">
+          <div class="wt-header">
+            <h3>3.4 <code>CommentService</code>: 작성순 페이징, 단일 소유권 인가, N+1 방지</h3>
+            <span class="wt-badge">#wt-4 · Application Layer</span>
+          </div>
+          <p>
+            <code>CommentService.findPageByPostId()</code>는 먼저 대상 게시글 존재를 검증해
+            존재하지 않는 게시글 조회 시 빈 배열 대신 <code>404 POST_NOT_FOUND</code>(<code>AC69</code>)를
+            반환합니다. 댓글이 1건 이상일 때만 <code>Set</code>으로 작성자 ID를 추려
+            <code>memberRepository.findAllByIds()</code>를 단 1회 호출합니다. 수정·삭제는
+            <code>comment.isOwnedBy(actorMemberId)</code>로 댓글 작성자 본인만 허용합니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/comment/application/CommentService.ts (NEW)</span>
+              <span>+175</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+  public async findPageByPostId(postId: number, page = 1, size = 10): Promise&lt;CommentPageResult&gt; {</span>
+<span class="dl dl-add">+    validatePostId(postId);</span>
+<span class="dl dl-add">+    validatePagination(page, size);</span>
+<span class="dl dl-add">+    await this.requirePostExists(postId);</span>
+<span class="dl dl-add">+</span>
+<span class="dl dl-add">+    const repositoryPage = await this.commentRepository.findPageByPostId(postId, { page, size });</span>
+<span class="dl dl-add">+    const totalPages = Math.ceil(repositoryPage.totalElements / size);</span>
+<span class="dl dl-add">+    if (repositoryPage.items.length === 0) {</span>
+<span class="dl dl-add">+      return { items: [], page, size, totalElements: repositoryPage.totalElements, totalPages };</span>
+<span class="dl dl-add">+    }</span>
+<span class="dl dl-add">+    const authorIds = Array.from(new Set(repositoryPage.items.map((comment) =&gt; comment.authorId)));</span>
+<span class="dl dl-add">+    const authors = await this.memberRepository.findAllByIds(authorIds);</span>
+<span class="dl dl-add">+    ...</span>
+<span class="dl dl-add">+  }</span></pre>
+          </div>
+        </article>
+
+        <!-- WT-5 -->
+        <article class="card walkthrough-block" id="wt-5">
+          <div class="wt-header">
+            <h3>3.5 웹 라우팅 분리(<code>/api/v1</code> 마운트) 및 조합 루트 연결</h3>
+            <span class="wt-badge">#wt-5 · Web Layer &amp; Composition Root</span>
+          </div>
+          <p>
+            <code>createCommentRouter()</code>를 <code>/api/v1</code>에 마운트하고 내부에서
+            <code>/posts/:postId/comments</code>와 <code>/comments/:commentId</code>를 직접
+            선언함으로써, 기존 <code>src/post/web/postRouter.ts</code>를 전혀 수정하지 않고도
+            두 경로 체계를 자연스럽게 공존시켰습니다. <code>src/server.ts</code>에서는
+            <code>CommentDeletionEventListener</code>를 <code>PostService</code>에 주입했습니다.
+          </p>
+
+          <div class="diff-block">
+            <div class="diff-file-header">
+              <span>src/comment/web/commentRouter.ts &amp; src/app.ts</span>
+              <span>+16 · +9</span>
+            </div>
+            <pre class="diff-pre"><span class="dl dl-add">+export function createCommentRouter(</span>
+<span class="dl dl-add">+  commentController: CommentController,</span>
+<span class="dl dl-add">+  authenticateJwt?: RequestHandler,</span>
+<span class="dl dl-add">+): Router {</span>
+<span class="dl dl-add">+  const router = Router();</span>
+<span class="dl dl-add">+  router.get('/posts/:postId/comments', commentController.listByPost);</span>
+<span class="dl dl-add">+  if (authenticateJwt !== undefined) {</span>
+<span class="dl dl-add">+    router.post('/posts/:postId/comments', authenticateJwt, commentController.create);</span>
+<span class="dl dl-add">+    router.patch('/comments/:commentId', authenticateJwt, commentController.update);</span>
+<span class="dl dl-add">+    router.delete('/comments/:commentId', authenticateJwt, commentController.delete);</span>
+<span class="dl dl-add">+  }</span>
+<span class="dl dl-add">+  return router;</span>
+<span class="dl dl-add">+}</span></pre>
+          </div>
+
+          <div class="callout sec">
+            <div class="callout-title">왜 댓글 목록 응답에는 게시글 목록과 달리 <code>content</code>를 포함했는가?</div>
+            게시글 본문은 최대 10,000자(50건 = 최대 500KB)라 별도 단건 상세 조회로 분리했지만,
+            댓글 본문은 최대 1,000자이고 사용자는 게시글 하단 댓글 목록 화면에서 본문을 바로
+            읽어야 하므로 별도 단건 조회 엔드포인트 없이 목록 응답에 <code>content</code>를 포함했습니다.
+          </div>
+        </article>
+
+        <!-- WT-6 -->
+        <article class="card walkthrough-block" id="wt-6">
+          <div class="wt-header">
+            <h3>3.6 전체 무세션 E2E &amp; 하위 호환성·파급 범위 확인</h3>
+            <span class="wt-badge">#wt-6 · E2E &amp; Regression Guard</span>
+          </div>
+          <p>
+            <code>CommentFlow.e2e.test.ts</code>는 회원 A(게시글 주인)와 회원 B(댓글 주인)의
+            전체 상호작용을 검증합니다. 특히 <strong>회원 A가 자신의 게시글에 달린 회원 B의 댓글을
+            수정·삭제하려 할 때 <code>403 COMMENT_FORBIDDEN</code>으로 차단</strong>되고, 반대로
+            회원 A가 게시글 자체를 삭제(<code>204</code>)하면 잔여 댓글이 연쇄 삭제되며 이후
+            댓글 목록 조회가 <code>404 POST_NOT_FOUND</code>를 반환함을 끝까지 증명합니다.
+          </p>
+          <div class="callout warn">
+            <div class="callout-title">파급 범위 &amp; 하위 호환성 포인트</div>
+            1) <code>PostService</code> 생성자의 신규 인자 2개(<code>transactionManager</code>,
+            <code>postDeletedEventPublisher</code>)에 기본값(<code>Noop*</code>)을 부여해 기존
+            4차 확장 테스트 코드들을 수정하지 않고도 100% 통과시켰습니다.<br />
+            2) <code>comments</code> 테이블이 <code>posts</code>와 <code>members</code>를 외래 키로
+            참조하므로, <code>PrismaCommentRepository.db.test.ts</code>의 정리 순서는 반드시
+            <code>commentRecord → postRecord → memberRecord</code> 순서여야 외래 키 오류가 나지 않습니다.
+          </div>
+        </article>
+      </section>
+
+      <!-- =========================================================
+           SECTION 4: RECALL QUIZ (5 QUESTIONS — PR GATE)
+           ========================================================= -->
+      <section class="chapter" id="quiz">
+        <div class="chapter-header">
+          <span class="chapter-num">04</span>
+          <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+        </div>
+
+        <div class="card">
+          <p>
+            <strong>변경 맥락 · 핵심 데이터 흐름 · 엣지 케이스 · 설계 트레이드오프 · 파급 범위</strong>
+            5가지 관점을 확인합니다. <strong>5문제 중 4문제 이상(80% 이상)</strong> 정답이면
+            PR 게이트가 <strong>PASS</strong>로 열립니다.
+          </p>
+        </div>
+
+        <div id="quiz-container"></div>
+
+        <div class="gate-controls">
+          <button type="button" class="btn btn-primary btn-large" id="grade-all-btn">
+            전체 채점 및 PR 게이트 판정
+          </button>
+          <button type="button" class="btn btn-secondary btn-large" id="reset-quiz-btn">
+            퀴즈 초기화
+          </button>
+        </div>
+
+        <div class="gate-banner" id="gate-banner" role="status" aria-live="polite">
+          <div class="gate-status" id="gate-status"></div>
+          <h3 id="gate-title"></h3>
+          <p id="gate-summary"></p>
+          <ul class="review-list" id="gate-review-list"></ul>
+        </div>
+      </section>
+
+      <footer>
+        <span>blog-system-node · Explain Diff (Offline Standalone HTML)</span>
+        <span>기준 시점: 2026-12-18 · 커밋 57e889f 이후 5차 확장 전체</span>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        const QUESTIONS = [
+          {
+            id: 'q1',
+            number: 1,
+            perspective: '관점 1 · 변경 목적 및 맥락 이해',
+            question:
+              '5차 확장에서 댓글 API 경로를 생성·목록은 /api/v1/posts/:postId/comments로, 수정·삭제는 /api/v1/comments/:commentId로 분리하고 목록 응답에 content를 포함한 이유로 올바른 것은 무엇인가요?',
+            options: [
+              'Express 5에서 PATCH/DELETE 메서드는 URL에 파라미터를 2개 이상 넣을 수 없기 때문이다.',
+              '생성·목록은 소속 게시글이 필요해 하위 경로를 쓰고, 수정·삭제는 commentId만으로 고유 식별이 가능해 불필요한 경로 중복을 줄였으며, 댓글은 1,000자 이하로 목록에서 본문을 바로 읽어야 하기 때문이다.',
+              '댓글 테이블에 post_id 컬럼이 없어서 수정·삭제 시 게시글을 찾을 수 없기 때문이다.',
+              '댓글 목록 조회도 Bearer JWT 인증이 필수라서 페이로드 크기 제한이 없기 때문이다.',
+            ],
+            answerIndex: 1,
+            explanation:
+              'ADR-0009에 따라 생성·조회는 소속 게시글을 명시하는 /posts/:postId/comments를 쓰고, 단건 수정·삭제는 전역 고유 기본키인 /comments/:commentId로 단순화했습니다. 또한 댓글은 1,000자 이하이며 목록 화면에서 바로 본문을 읽어야 하므로 content를 포함합니다.',
+            refId: 'wt-5',
+            refLabel: '3.5 웹 라우팅 분리 및 조합 루트 연결 (#wt-5)',
+          },
+          {
+            id: 'q2',
+            number: 2,
+            perspective: '관점 2 · 핵심 로직 및 데이터 흐름 추적',
+            question:
+              '회원 A가 자신의 게시글을 삭제(DELETE /api/v1/posts/:postId)할 때 소속 댓글이 연쇄 삭제되는 내부 제어 흐름으로 올바른 것은 무엇인가요?',
+            options: [
+              'PostService.delete()가 TransactionManager.runInTransaction() 안에서 postRepository.deleteById(postId)와 postDeletedEventPublisher.publish({ postId })를 실행하고, CommentDeletionEventListener가 commentRepository.deleteAllByPostId(postId)를 호출한다.',
+              'PostService.delete()가 CommentRepository를 직접 생성자 주입받아 deleteAllByPostId()를 호출한다.',
+              'CommentController가 주기적 타이머(setInterval)로 삭제된 게시글의 고아 댓글을 정리한다.',
+              '게시글 삭제 요청 시 댓글이 1건이라도 있으면 409 Conflict를 반환해 삭제를 차단한다.',
+            ],
+            answerIndex: 0,
+            explanation:
+              'PostService는 post/application에 정의된 PostDeletedEventPublisher 포트만 호출하고, comment/application의 CommentDeletionEventListener가 이를 구현해 deleteAllByPostId(postId)를 실행합니다. MySQL에서는 ON DELETE CASCADE로 함께 보호되며 순환 의존이 0건입니다.',
+            refId: 'wt-3',
+            refLabel: '3.3 게시글 삭제 연쇄 이벤트 (#wt-3)',
+          },
+          {
+            id: 'q3',
+            number: 3,
+            perspective: '관점 3 · 엣지 케이스 또는 예외 처리 동작',
+            question:
+              '다음 두 엣지 케이스에서 시스템의 실제 응답으로 올바른 것은 무엇인가요?\n(A) 게시글 작성자(회원 A)가 자신의 게시글에 달린 회원 B의 댓글을 DELETE /api/v1/comments/:commentId로 삭제 시도\n(B) 비회원이 이미 삭제된 게시글의 댓글 목록(GET /api/v1/posts/:postId/comments)을 조회',
+            options: [
+              '(A) 게시글 작성자 권한으로 204 No Content 삭제 성공, (B) 빈 배열 items: []와 함께 200 OK 반환',
+              '(A) 403 Forbidden(COMMENT_FORBIDDEN)으로 거절하고 댓글 유지, (B) 404 Not Found(POST_NOT_FOUND)로 거절',
+              '(A) 401 Unauthorized 반환, (B) 403 Forbidden 반환',
+              '(A) 404 COMMENT_NOT_FOUND 반환, (B) 400 INVALID_POST_ID 반환',
+            ],
+            answerIndex: 1,
+            explanation:
+              'AC72·AC75에 따라 댓글 수정·삭제는 댓글 작성자 본인만 가능하므로 게시글 작성자라도 타인 댓글 삭제 시 403 COMMENT_FORBIDDEN으로 거절됩니다. 또한 AC69에 따라 CommentService.findPageByPostId()는 대상 게시글 존재를 먼저 검증해 미존재 게시글이면 404 POST_NOT_FOUND를 반환합니다.',
+            refId: 'wt-4',
+            refLabel: '3.4 CommentService: 작성순 페이징 및 단일 소유권 인가 (#wt-4)',
+          },
+          {
+            id: 'q4',
+            number: 4,
+            perspective: '관점 4 · 설계 선택 근거 및 대안과의 트레이드오프',
+            question:
+              'MySQL comments 테이블에 이미 ON DELETE CASCADE 외래 키가 있는데도, 애플리케이션 계층에 PostDeletedEvent + CommentDeletionEventListener를 함께 구현한 이유로 올바른 것은 무엇인가요?',
+            options: [
+              'MySQL 8.4에서는 ON DELETE CASCADE가 동작하지 않기 때문이다.',
+              '외부 DB 없이 실행되는 InMemoryCommentRepository에는 DB 외래 키 CASCADE 기능이 없으므로, DIP 이벤트 리스너를 병행해야 인메모리 단위·E2E·변이 테스트와 MySQL 통합 테스트의 연쇄 삭제 동작이 100% 일치하기 때문이다.',
+              'Prisma는 외래 키 제약조건이 있는 테이블에 findMany를 실행할 수 없기 때문이다.',
+              '이벤트 리스너가 없으면 JWT 액세스 토큰이 만료되지 않기 때문이다.',
+            ],
+            answerIndex: 1,
+            explanation:
+              'MySQL에서는 ON DELETE CASCADE가 DB 수준 무결성을 강제하고 후속 deleteAllByPostId()가 0건을 멱등 처리하며, 인메모리 저장소에서는 CommentDeletionEventListener가 소속 댓글을 삭제해 두 환경의 동작을 100% 일치시킵니다.',
+            refId: 'wt-3',
+            refLabel: '3.3 게시글 삭제 연쇄 이벤트 (#wt-3)',
+          },
+          {
+            id: 'q5',
+            number: 5,
+            perspective: '관점 5 · 회귀 위험 또는 변경 파급 범위',
+            question:
+              '이번 5차 확장 변경이 기존 코드(PostService, postRouter, MySQL 통합 테스트)에 미치는 파급과 회귀 방지 방식으로 올바른 것은 무엇인가요?',
+            options: [
+              'PostService 생성자의 신규 인자 2개에 Noop 기본값을 두어 기존 4차 테스트 호환성을 지켰고, commentRouter를 /api/v1에 독립 마운트해 postRouter를 수정하지 않았으며, DB 테스트 정리는 외래 키 순서대로 commentRecord → postRecord → memberRecord 순으로 삭제한다.',
+              'postRouter.ts가 CommentController를 직접 import하도록 변경해 post → comment 의존성을 추가했다.',
+              'PostService 생성자 기본값이 없어서 기존 Post.api.test.ts와 PostFlow.e2e.test.ts가 모두 실패하게 두었다.',
+              'comments 테이블이 members와 posts를 참조하므로 memberRecord를 가장 먼저 deleteMany()로 지워야 한다.',
+            ],
+            answerIndex: 0,
+            explanation:
+              'PostService의 transactionManager·postDeletedEventPublisher에 기본값을 두어 기존 테스트 호환성을 100% 유지했고, /api/v1에 commentRouter를 마운트해 postRouter 무수정을 달성했습니다. 또한 외래 키 제약 때문에 DB 테스트에서는 자식(commentRecord) → 부모(postRecord → memberRecord) 순서로 정리해야 합니다.',
+            refId: 'wt-6',
+            refLabel: '3.6 전체 무세션 E2E & 하위 호환성·파급 범위 (#wt-6)',
+          },
+        ];
+
+        const container = document.getElementById('quiz-container');
+        const gradedState = new Map();
+
+        function updateProgress() {
+          const doc = document.documentElement;
+          const scrollable = doc.scrollHeight - doc.clientHeight;
+          const pct = scrollable > 0 ? Math.min(100, Math.round((window.scrollY / scrollable) * 100)) : 100;
+          document.getElementById('progress-bar').style.width = pct + '%';
+          document.getElementById('progress-meta').textContent =
+            '읽기 ' + pct + '% · 퀴즈 ' + gradedState.size + '/' + QUESTIONS.length;
+
+          const sections = ['context', 'intuition', 'walkthrough', 'quiz'];
+          let active = 'context';
+          for (const id of sections) {
+            const el = document.getElementById(id);
+            if (el && el.getBoundingClientRect().top <= 130) {
+              active = id;
+            }
+          }
+          document.querySelectorAll('.nav-links a').forEach((a) => {
+            a.classList.toggle('active', a.getAttribute('data-nav') === active);
+          });
+        }
+
+        function gradeSingle(q) {
+          const selected = document.querySelector('input[name="' + q.id + '"]:checked');
+          const feedback = document.getElementById('fb-' + q.id);
+          const labels = document.querySelectorAll('[data-opt-group="' + q.id + '"]');
+
+          if (!selected) {
+            feedback.className = 'feedback show ng';
+            feedback.innerHTML =
+              '<div class="feedback-title">보기를 먼저 선택해 주세요.</div>';
+            return null;
+          }
+
+          const chosenIndex = Number(selected.value);
+          const isCorrect = chosenIndex === q.answerIndex;
+          gradedState.set(q.id, isCorrect);
+
+          labels.forEach((label, idx) => {
+            label.classList.remove('correct-choice', 'wrong-choice');
+            if (idx === q.answerIndex) {
+              label.classList.add('correct-choice');
+            } else if (idx === chosenIndex && !isCorrect) {
+              label.classList.add('wrong-choice');
+            }
+          });
+
+          feedback.className = 'feedback show ' + (isCorrect ? 'ok' : 'ng');
+          feedback.innerHTML =
+            '<div class="feedback-title">' +
+            (isCorrect ? '정답입니다!' : '오답입니다. 정답은 ' + (q.answerIndex + 1) + '번입니다.') +
+            '</div>' +
+            '<div>' +
+            q.explanation +
+            '</div>' +
+            '<a class="feedback-link" href="#' +
+            q.refId +
+            '">→ 관련 해설 바로가기: ' +
+            q.refLabel +
+            '</a>';
+
+          updateProgress();
+          return isCorrect;
+        }
+
+        function renderGate() {
+          let correctCount = 0;
+          const wrongItems = [];
+          const unanswered = [];
+
+          for (const q of QUESTIONS) {
+            const res = gradeSingle(q);
+            if (res === null) {
+              unanswered.push(q);
+            } else if (res) {
+              correctCount += 1;
+            } else {
+              wrongItems.push(q);
+            }
+          }
+
+          const banner = document.getElementById('gate-banner');
+          const statusEl = document.getElementById('gate-status');
+          const titleEl = document.getElementById('gate-title');
+          const summaryEl = document.getElementById('gate-summary');
+          const listEl = document.getElementById('gate-review-list');
+          listEl.innerHTML = '';
+
+          const scorePct = Math.round((correctCount / QUESTIONS.length) * 100);
+          const passed = unanswered.length === 0 && correctCount >= 4;
+
+          banner.className = 'gate-banner show ' + (passed ? 'pass' : 'hold');
+          if (passed) {
+            statusEl.textContent = 'PR GATE · PASS (' + correctCount + '/5 · ' + scorePct + '%)';
+            titleEl.textContent = 'PASS — PR 승인 준비 완료';
+            summaryEl.textContent =
+              '5차 확장(댓글 CRUD · 단일 소유권 인가 · 작성순 페이징 · DIP + CASCADE 연쇄 삭제)의 핵심 설계와 파급 범위를 충분히 이해했습니다.';
+            if (wrongItems.length > 0) {
+              wrongItems.forEach((q) => {
+                const li = document.createElement('li');
+                li.innerHTML =
+                  '참고 복습 — Q' +
+                  q.number +
+                  ': <a href="#' +
+                  q.refId +
+                  '">' +
+                  q.refLabel +
+                  '</a>';
+                listEl.appendChild(li);
+              });
+            }
+          } else {
+            statusEl.textContent = 'PR GATE · HOLD (' + correctCount + '/5 · ' + scorePct + '%)';
+            titleEl.textContent = 'HOLD — 복습 필요 (80% 이상 통과 기준 미충족)';
+            summaryEl.textContent =
+              unanswered.length > 0
+                ? '미응답 문제가 ' +
+                  unanswered.length +
+                  '개 있습니다. 모든 문제를 풀고 아래 복습 섹션을 확인한 뒤 다시 채점하세요.'
+                : '틀린 문제의 관련 해설 섹션을 복습한 뒤 다시 도전하세요.';
+
+            const toReview = [...unanswered, ...wrongItems];
+            toReview.forEach((q) => {
+              const li = document.createElement('li');
+              const reason = unanswered.includes(q) ? '미응답' : '오답';
+              li.innerHTML =
+                '<strong>Q' +
+                q.number +
+                ' (' +
+                reason +
+                ')</strong> — <a href="#' +
+                q.refId +
+                '">' +
+                q.refLabel +
+                '</a>';
+              listEl.appendChild(li);
+            });
+          }
+
+          banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function resetQuiz() {
+          gradedState.clear();
+          document.querySelectorAll('#quiz-container input[type="radio"]').forEach((el) => {
+            el.checked = false;
+          });
+          document.querySelectorAll('.option-label').forEach((el) => {
+            el.classList.remove('correct-choice', 'wrong-choice');
+          });
+          document.querySelectorAll('.feedback').forEach((el) => {
+            el.className = 'feedback';
+            el.innerHTML = '';
+          });
+          const banner = document.getElementById('gate-banner');
+          banner.className = 'gate-banner';
+          updateProgress();
+        }
+
+        QUESTIONS.forEach((q) => {
+          const card = document.createElement('div');
+          card.className = 'quiz-card';
+          card.id = 'card-' + q.id;
+
+          const optionsHtml = q.options
+            .map(
+              (opt, idx) =>
+                '<label class="option-label" data-opt-group="' +
+                q.id +
+                '">' +
+                '<input type="radio" name="' +
+                q.id +
+                '" value="' +
+                idx +
+                '" />' +
+                '<span><strong>' +
+                (idx + 1) +
+                '.</strong> ' +
+                opt +
+                '</span>' +
+                '</label>',
+            )
+            .join('');
+
+          card.innerHTML =
+            '<div class="quiz-meta">' +
+            '<span class="quiz-qnum">Q' +
+            q.number +
+            ' / 5</span>' +
+            '<span class="quiz-perspective">' +
+            q.perspective +
+            '</span>' +
+            '</div>' +
+            '<p class="quiz-question">' +
+            q.question.replace(/\n/g, '<br />') +
+            '</p>' +
+            '<div class="options">' +
+            optionsHtml +
+            '</div>' +
+            '<div class="quiz-actions">' +
+            '<button type="button" class="btn btn-secondary" data-grade="' +
+            q.id +
+            '">이 문제 채점</button>' +
+            '</div>' +
+            '<div class="feedback" id="fb-' +
+            q.id +
+            '" role="status" aria-live="polite"></div>';
+
+          container.appendChild(card);
+
+          card.querySelector('[data-grade="' + q.id + '"]').addEventListener('click', () => {
+            gradeSingle(q);
+          });
+        });
+
+        document.getElementById('grade-all-btn').addEventListener('click', renderGate);
+        document.getElementById('reset-quiz-btn').addEventListener('click', resetQuiz);
+        window.addEventListener('scroll', updateProgress, { passive: true });
+        updateProgress();
+      })();
+    </script>
+  </body>
+</html>
