@@ -12,6 +12,13 @@ const testDatabaseUrl = process.env['TEST_DATABASE_URL'] ?? process.env['DATABAS
 const prisma = createPrismaClient(testDatabaseUrl);
 const repository = new PrismaMemberRepository(prisma);
 
+function requireId(member: Member): number {
+  if (member.id === null) {
+    throw new Error('saved member id must not be null');
+  }
+  return member.id;
+}
+
 describe('PrismaMemberRepository (MySQL integration)', () => {
   beforeEach(async () => {
     await prisma.memberRecord.deleteMany();
@@ -37,14 +44,14 @@ describe('PrismaMemberRepository (MySQL integration)', () => {
 
     const foundByEmail = await repository.findByEmail(Email.create('MYSQL@EXAMPLE.COM'));
     expect(foundByEmail?.id).toBe(saved.id);
-    expect(foundByEmail?.passwordHash.value).toBe('$2b$10$mysqlhashvalue');
+    expect(foundByEmail?.passwordHash?.value).toBe('$2b$10$mysqlhashvalue');
 
     expect(saved.id).not.toBeNull();
     if (saved.id === null) {
       throw new Error('saved.id must not be null');
     }
     const foundById = await repository.findById(saved.id);
-    expect(foundById?.nickname.value).toBe('마이에스큐엘1');
+    expect(foundById?.nickname?.value).toBe('마이에스큐엘1');
   });
 
   it('동일 이메일 저장 시 MySQL UNIQUE 제약조건을 DUPLICATE_EMAIL로 변환한다', async () => {
@@ -110,13 +117,13 @@ describe('PrismaMemberRepository (MySQL integration)', () => {
     first.changeNickname(Nickname.create('갱신닉1'));
     const updated = await repository.save(first);
     expect(updated.id).toBe(first.id);
-    expect(updated.nickname.value).toBe('갱신닉1');
+    expect(updated.nickname?.value).toBe('갱신닉1');
 
     if (updated.id === null) {
       throw new Error('updated.id must not be null');
     }
     const reloaded = await repository.findById(updated.id);
-    expect(reloaded?.nickname.value).toBe('갱신닉1');
+    expect(reloaded?.nickname?.value).toBe('갱신닉1');
 
     updated.changeNickname(Nickname.create('타인닉2'));
     await expect(repository.save(updated)).rejects.toMatchObject({
@@ -149,5 +156,52 @@ describe('PrismaMemberRepository (MySQL integration)', () => {
       second.id,
     ]);
     expect(await repository.findAllByIds([])).toEqual([]);
+  });
+
+  it('MySQL에서 회원 탈퇴 NULL 비식별화, 다중 NULL 공존, findActiveById 제외 및 동일 이메일·닉네임 재가입을 검증한다 (R40, R42)', async () => {
+    const first = await repository.save(
+      Member.register(
+        Email.create('rejoin@example.com'),
+        PasswordHash.create('$2b$10$hash1'),
+        Nickname.create('재가입회원1'),
+      ),
+    );
+    const second = await repository.save(
+      Member.register(
+        Email.create('second@example.com'),
+        PasswordHash.create('$2b$10$hash2'),
+        Nickname.create('둘째회원2'),
+      ),
+    );
+    const firstId = requireId(first);
+    requireId(second);
+
+    const withdrawnAt = new Date('2026-12-18T06:00:00.000Z');
+    first.withdraw(withdrawnAt);
+    second.withdraw(withdrawnAt);
+    await repository.save(first);
+    await repository.save(second);
+
+    const reloaded = await repository.findById(firstId);
+    expect(reloaded?.isWithdrawn()).toBe(true);
+    expect(reloaded?.email).toBeNull();
+    expect(reloaded?.passwordHash).toBeNull();
+    expect(reloaded?.nickname).toBeNull();
+    expect(reloaded?.withdrawnAt?.toISOString()).toBe('2026-12-18T06:00:00.000Z');
+    expect(await repository.findActiveById(firstId)).toBeNull();
+    expect(await repository.existsByEmail(Email.create('rejoin@example.com'))).toBe(false);
+    expect(await repository.existsByNickname(Nickname.create('재가입회원1'))).toBe(false);
+    expect(await repository.findByEmail(Email.create('rejoin@example.com'))).toBeNull();
+
+    const rejoined = await repository.save(
+      Member.register(
+        Email.create('rejoin@example.com'),
+        PasswordHash.create('$2b$10$rejoinhash'),
+        Nickname.create('재가입회원1'),
+      ),
+    );
+    const rejoinedId = requireId(rejoined);
+    expect(rejoinedId).not.toBe(firstId);
+    expect((await repository.findActiveById(rejoinedId))?.nickname?.value).toBe('재가입회원1');
   });
 });

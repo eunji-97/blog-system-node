@@ -1,6 +1,7 @@
 import { MemberDomainException } from '../../member/domain/MemberDomainException.js';
 import { MemberErrorCode } from '../../member/domain/MemberErrorCode.js';
 import { type MemberRepository } from '../../member/domain/MemberRepository.js';
+import { WITHDRAWN_MEMBER_NICKNAME } from '../../member/domain/MemberStatus.js';
 import { PostDomainException } from '../../post/domain/PostDomainException.js';
 import { PostErrorCode } from '../../post/domain/PostErrorCode.js';
 import { type PostRepository } from '../../post/domain/PostRepository.js';
@@ -70,7 +71,7 @@ export class CommentService {
     const content = CommentContent.create(rawContent);
     const newComment = Comment.create(postId, authorId, content, this.clock());
     await this.requirePostExists(postId);
-    const authorNickname = await this.requireAuthorNickname(authorId);
+    const authorNickname = await this.requireActiveAuthorNickname(authorId);
     const saved = await this.commentRepository.save(newComment);
     return toCommentItemResult(saved, authorNickname);
   }
@@ -101,15 +102,12 @@ export class CommentService {
     const nicknameByAuthorId = new Map<number, string>();
     for (const author of authors) {
       if (author.id !== null) {
-        nicknameByAuthorId.set(author.id, author.nickname.value);
+        nicknameByAuthorId.set(author.id, author.displayNickname());
       }
     }
 
     const items = repositoryPage.items.map((comment) => {
-      const authorNickname = nicknameByAuthorId.get(comment.authorId);
-      if (authorNickname === undefined) {
-        throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
-      }
+      const authorNickname = nicknameByAuthorId.get(comment.authorId) ?? WITHDRAWN_MEMBER_NICKNAME;
       return toCommentItemResult(comment, authorNickname);
     });
 
@@ -129,6 +127,7 @@ export class CommentService {
   ): Promise<CommentItemResult> {
     validateCommentId(commentId);
     const newContent = CommentContent.create(rawContent);
+    const authorNickname = await this.requireActiveAuthorNickname(actorMemberId);
     const comment = await this.requireComment(commentId);
     if (!comment.isOwnedBy(actorMemberId)) {
       throw new CommentDomainException(CommentErrorCode.COMMENT_FORBIDDEN);
@@ -136,12 +135,12 @@ export class CommentService {
 
     comment.update(newContent, this.clock());
     const updated = await this.commentRepository.save(comment);
-    const authorNickname = await this.requireAuthorNickname(updated.authorId);
     return toCommentItemResult(updated, authorNickname);
   }
 
   public async delete(actorMemberId: number, commentId: number): Promise<void> {
     validateCommentId(commentId);
+    await this.requireActiveAuthorNickname(actorMemberId);
     const comment = await this.requireComment(commentId);
     if (!comment.isOwnedBy(actorMemberId)) {
       throw new CommentDomainException(CommentErrorCode.COMMENT_FORBIDDEN);
@@ -165,11 +164,11 @@ export class CommentService {
     return comment;
   }
 
-  private async requireAuthorNickname(authorId: number): Promise<string> {
-    const member = await this.memberRepository.findById(authorId);
+  private async requireActiveAuthorNickname(authorId: number): Promise<string> {
+    const member = await this.memberRepository.findActiveById(authorId);
     if (member === null) {
       throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
     }
-    return member.nickname.value;
+    return member.displayNickname();
   }
 }

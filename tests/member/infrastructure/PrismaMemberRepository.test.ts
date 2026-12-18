@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Email } from '../../../src/member/domain/Email.js';
 import { Member } from '../../../src/member/domain/Member.js';
 import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
+import { MemberStatus } from '../../../src/member/domain/MemberStatus.js';
 import { Nickname } from '../../../src/member/domain/Nickname.js';
 import { PasswordHash } from '../../../src/member/domain/PasswordHash.js';
 import { PrismaMemberRepository } from '../../../src/member/infrastructure/PrismaMemberRepository.js';
@@ -29,6 +30,8 @@ describe('PrismaMemberRepository (unit)', () => {
       email: 'member@example.com',
       passwordHash: '$2b$10$hashed',
       nickname: '프리즈마1',
+      status: MemberStatus.ACTIVE,
+      withdrawnAt: null,
     };
     memberRecord.create.mockResolvedValue(record);
     memberRecord.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
@@ -44,7 +47,7 @@ describe('PrismaMemberRepository (unit)', () => {
     );
 
     expect(saved.id).toBe(7);
-    expect(saved.email.value).toBe('member@example.com');
+    expect(saved.email?.value).toBe('member@example.com');
     expect(await repository.existsByEmail(Email.create('member@example.com'))).toBe(true);
     expect(await repository.existsByNickname(Nickname.create('없는닉'))).toBe(false);
     expect((await repository.findByEmail(Email.create('member@example.com')))?.id).toBe(7);
@@ -123,6 +126,8 @@ describe('PrismaMemberRepository (unit)', () => {
       email: 'member@example.com',
       passwordHash: '$2b$10$hashed',
       nickname: '변경프리즈마1',
+      status: MemberStatus.ACTIVE,
+      withdrawnAt: null,
     });
 
     const repository = new PrismaMemberRepository(prisma);
@@ -136,13 +141,15 @@ describe('PrismaMemberRepository (unit)', () => {
 
     const updated = await repository.save(existing);
     expect(updated.id).toBe(7);
-    expect(updated.nickname.value).toBe('변경프리즈마1');
+    expect(updated.nickname?.value).toBe('변경프리즈마1');
     expect(memberRecord.update).toHaveBeenCalledWith({
       where: { id: 7 },
       data: {
         email: 'member@example.com',
         passwordHash: '$2b$10$hashed',
         nickname: '변경프리즈마1',
+        status: MemberStatus.ACTIVE,
+        withdrawnAt: null,
       },
     });
 
@@ -166,12 +173,16 @@ describe('PrismaMemberRepository (unit)', () => {
         email: 'a@example.com',
         passwordHash: '$2b$10$hash1',
         nickname: '회원일',
+        status: MemberStatus.ACTIVE,
+        withdrawnAt: null,
       },
       {
         id: 2,
         email: 'b@example.com',
         passwordHash: '$2b$10$hash2',
         nickname: '회원이',
+        status: MemberStatus.ACTIVE,
+        withdrawnAt: null,
       },
     ]);
 
@@ -184,5 +195,60 @@ describe('PrismaMemberRepository (unit)', () => {
       where: { id: { in: [1, 2] } },
     });
     expect(members.map((member) => member.id)).toEqual([1, 2]);
+  });
+
+  it('탈퇴 회원 저장·복원, findActiveById 제외 및 잘못된 상태 값 거절을 검증한다 (R40, R42)', async () => {
+    const { prisma, memberRecord } = createMockPrisma();
+    const withdrawnAt = new Date('2026-12-18T06:00:00.000Z');
+    const withdrawnRecord = {
+      id: 9,
+      email: null,
+      passwordHash: null,
+      nickname: null,
+      status: MemberStatus.WITHDRAWN,
+      withdrawnAt,
+    };
+    memberRecord.update.mockResolvedValueOnce(withdrawnRecord);
+    memberRecord.findUnique
+      .mockResolvedValueOnce(withdrawnRecord)
+      .mockResolvedValueOnce(withdrawnRecord)
+      .mockResolvedValueOnce({
+        id: 10,
+        email: null,
+        passwordHash: null,
+        nickname: null,
+        status: 'UNKNOWN',
+        withdrawnAt,
+      });
+
+    const repository = new PrismaMemberRepository(prisma);
+    const member = Member.reconstitute(
+      9,
+      Email.create('bye@example.com'),
+      PasswordHash.create('$2b$10$hashed'),
+      Nickname.create('탈퇴예정1'),
+    );
+    member.withdraw(withdrawnAt);
+
+    const saved = await repository.save(member);
+    expect(saved.isWithdrawn()).toBe(true);
+    expect(saved.email).toBeNull();
+    expect(saved.withdrawnAt?.toISOString()).toBe('2026-12-18T06:00:00.000Z');
+    expect(memberRecord.update).toHaveBeenCalledWith({
+      where: { id: 9 },
+      data: {
+        email: null,
+        passwordHash: null,
+        nickname: null,
+        status: MemberStatus.WITHDRAWN,
+        withdrawnAt,
+      },
+    });
+
+    expect((await repository.findById(9))?.isWithdrawn()).toBe(true);
+    expect(await repository.findActiveById(9)).toBeNull();
+    await expect(repository.findById(10)).rejects.toMatchObject({
+      errorCode: MemberErrorCode.INVALID_MEMBER_STATE,
+    });
   });
 });

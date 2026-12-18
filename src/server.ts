@@ -33,7 +33,7 @@ const memberRepository = new PrismaMemberRepository(prisma);
 const postRepository = new PrismaPostRepository(prisma);
 const commentRepository = new PrismaCommentRepository(prisma);
 const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
-const passwordChangedEventPublisher = new RefreshTokenRevocationEventListener(
+const refreshTokenRevocationEventListener = new RefreshTokenRevocationEventListener(
   refreshTokenRepository,
 );
 const postDeletedEventPublisher = new CommentDeletionEventListener(commentRepository);
@@ -47,7 +47,8 @@ const memberService = new MemberService(
   memberRepository,
   passwordHasher,
   transactionManager,
-  passwordChangedEventPublisher,
+  refreshTokenRevocationEventListener,
+  refreshTokenRevocationEventListener,
 );
 const authService = new AuthService({
   memberRepository,

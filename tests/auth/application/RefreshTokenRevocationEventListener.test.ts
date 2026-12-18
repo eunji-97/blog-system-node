@@ -26,4 +26,20 @@ describe('RefreshTokenRevocationEventListener', () => {
     expect((await repository.findByTokenHash(hashDeviceB))?.revoked).toBe(true);
     expect((await repository.findByTokenHash(hashOtherMember))?.revoked).toBe(false);
   });
+
+  it('MemberWithdrawnEvent 수신 시 해당 회원의 모든 기기 리프레시 토큰만 일괄 폐기한다 (R44)', async () => {
+    const repository = new InMemoryRefreshTokenRepository();
+    const listener = new RefreshTokenRevocationEventListener(repository);
+
+    const hashDeviceA = RefreshTokenHash.create('d'.repeat(64));
+    const hashOtherMember = RefreshTokenHash.create('e'.repeat(64));
+
+    await repository.save(RefreshToken.issue(10, hashDeviceA, issuedAt, expiresAt));
+    await repository.save(RefreshToken.issue(20, hashOtherMember, issuedAt, expiresAt));
+
+    await listener.publish({ memberId: 10 });
+
+    expect((await repository.findByTokenHash(hashDeviceA))?.revoked).toBe(true);
+    expect((await repository.findByTokenHash(hashOtherMember))?.revoked).toBe(false);
+  });
 });

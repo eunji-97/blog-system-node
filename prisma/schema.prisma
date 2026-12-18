@@ -8,10 +8,12 @@ datasource db {
 }
 
 model MemberRecord {
-  id           Int    @id @default(autoincrement())
-  email        String @unique(map: "uk_members_email") @db.VarChar(254)
-  passwordHash String @map("password_hash") @db.VarChar(255)
-  nickname     String @unique(map: "uk_members_nickname") @db.VarChar(20)
+  id           Int       @id @default(autoincrement())
+  email        String?   @unique(map: "uk_members_email") @db.VarChar(254)
+  passwordHash String?   @map("password_hash") @db.VarChar(255)
+  nickname     String?   @unique(map: "uk_members_nickname") @db.VarChar(20)
+  status       String    @default("ACTIVE") @db.VarChar(20)
+  withdrawnAt  DateTime? @map("withdrawn_at")
 
   @@map("members")
 }

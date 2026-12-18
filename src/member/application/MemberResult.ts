@@ -12,7 +12,7 @@ export function toMemberResult(member: Member): MemberResult {
   }
   return {
     id: member.id,
-    email: member.email.value,
-    nickname: member.nickname.value,
+    email: member.requireEmail().value,
+    nickname: member.requireNickname().value,
   };
 }

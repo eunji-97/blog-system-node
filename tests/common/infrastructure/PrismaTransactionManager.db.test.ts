@@ -58,7 +58,7 @@ describe('PrismaTransactionManager (MySQL atomic transaction integration)', () =
     });
 
     const reloadedMember = await memberRepository.findById(memberId);
-    expect(reloadedMember?.passwordHash.value).toBe('$2b$10$newhash');
+    expect(reloadedMember?.passwordHash?.value).toBe('$2b$10$newhash');
     expect((await refreshTokenRepository.findByTokenHash(hashA))?.revoked).toBe(true);
     expect((await refreshTokenRepository.findByTokenHash(hashB))?.revoked).toBe(true);
   });
@@ -88,7 +88,41 @@ describe('PrismaTransactionManager (MySQL atomic transaction integration)', () =
     ).rejects.toThrow('simulated failure after revocation');
 
     const reloadedMember = await memberRepository.findById(memberId);
-    expect(reloadedMember?.passwordHash.value).toBe('$2b$10$originalhash');
+    expect(reloadedMember?.passwordHash?.value).toBe('$2b$10$originalhash');
     expect((await refreshTokenRepository.findByTokenHash(hashA))?.revoked).toBe(false);
+  });
+
+  it('단일 트랜잭션 내에서 회원 탈퇴(NULL 비식별화)와 전 기기 리프레시 토큰 폐기를 원자적으로 커밋한다 (R44)', async () => {
+    const savedMember = await memberRepository.save(
+      Member.register(
+        Email.create('tx-withdraw@example.com'),
+        PasswordHash.create('$2b$10$withdrawhash'),
+        Nickname.create('탈퇴트랜잭션1'),
+      ),
+    );
+    if (savedMember.id === null) {
+      throw new Error('savedMember.id must not be null');
+    }
+    const memberId = savedMember.id;
+    const hashA = RefreshTokenHash.create('d'.repeat(64));
+    const hashB = RefreshTokenHash.create('e'.repeat(64));
+    await refreshTokenRepository.save(RefreshToken.issue(memberId, hashA, issuedAt, expiresAt));
+    await refreshTokenRepository.save(RefreshToken.issue(memberId, hashB, issuedAt, expiresAt));
+
+    const withdrawnAt = new Date('2026-12-18T06:00:00.000Z');
+    await transactionManager.runInTransaction(async () => {
+      savedMember.withdraw(withdrawnAt);
+      await memberRepository.save(savedMember);
+      await revocationListener.publish({ memberId });
+    });
+
+    const reloadedMember = await memberRepository.findById(memberId);
+    expect(reloadedMember?.isWithdrawn()).toBe(true);
+    expect(reloadedMember?.email).toBeNull();
+    expect(reloadedMember?.nickname).toBeNull();
+    expect(reloadedMember?.passwordHash).toBeNull();
+    expect(reloadedMember?.withdrawnAt?.toISOString()).toBe('2026-12-18T06:00:00.000Z');
+    expect((await refreshTokenRepository.findByTokenHash(hashA))?.revoked).toBe(true);
+    expect((await refreshTokenRepository.findByTokenHash(hashB))?.revoked).toBe(true);
   });
 });

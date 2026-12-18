@@ -8,6 +8,7 @@ import {
   changeNicknameRequestSchema,
   changePasswordRequestSchema,
   registerMemberRequestSchema,
+  withdrawMemberRequestSchema,
 } from './memberSchemas.js';
 
 function requireAuthenticatedMemberId(req: Request): number {
@@ -56,6 +57,13 @@ export class MemberController {
       request.currentRawPassword,
       request.newRawPassword,
     );
+    res.status(204).send();
+  };
+
+  public withdraw = async (req: Request, res: Response): Promise<void> => {
+    const memberId = requireAuthenticatedMemberId(req);
+    const request = withdrawMemberRequestSchema.parse(req.body);
+    await this.memberService.withdraw(memberId, request.currentRawPassword);
     res.status(204).send();
   };
 }

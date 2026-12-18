@@ -11,6 +11,7 @@ export function createMemberRouter(
     router.get('/me', authenticateJwt, memberController.getMe);
     router.patch('/me/nickname', authenticateJwt, memberController.changeNickname);
     router.patch('/me/password', authenticateJwt, memberController.changePassword);
+    router.delete('/me', authenticateJwt, memberController.withdraw);
   }
   return router;
 }

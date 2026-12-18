@@ -50,9 +50,11 @@ describe('POST /api/v1/members (회원 가입 API)', () => {
 
     const stored = await memberRepository.findByEmail(Email.create('blog.member@example.com'));
     expect(stored).not.toBeNull();
-    expect(stored?.passwordHash.value).not.toBe('Password1!');
+    expect(stored?.passwordHash?.value).not.toBe('Password1!');
     expect(
-      stored !== null && (await passwordHasher.matches('Password1!', stored.passwordHash)),
+      stored?.passwordHash !== null &&
+        stored?.passwordHash !== undefined &&
+        (await passwordHasher.matches('Password1!', stored.passwordHash)),
     ).toBe(true);
   });
 

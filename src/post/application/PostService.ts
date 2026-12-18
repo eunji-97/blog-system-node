@@ -5,6 +5,7 @@ import {
 import { MemberDomainException } from '../../member/domain/MemberDomainException.js';
 import { MemberErrorCode } from '../../member/domain/MemberErrorCode.js';
 import { type MemberRepository } from '../../member/domain/MemberRepository.js';
+import { WITHDRAWN_MEMBER_NICKNAME } from '../../member/domain/MemberStatus.js';
 import { Post } from '../domain/Post.js';
 import { PostContent } from '../domain/PostContent.js';
 import { PostDomainException } from '../domain/PostDomainException.js';
@@ -74,7 +75,7 @@ export class PostService {
     const title = PostTitle.create(rawTitle);
     const content = PostContent.create(rawContent);
     const newPost = Post.create(authorId, title, content, this.clock());
-    const authorNickname = await this.requireAuthorNickname(authorId);
+    const authorNickname = await this.requireActiveAuthorNickname(authorId);
     const saved = await this.postRepository.save(newPost);
     return toPostDetailResult(saved, authorNickname);
   }
@@ -82,7 +83,7 @@ export class PostService {
   public async findById(postId: number): Promise<PostDetailResult> {
     validatePostId(postId);
     const post = await this.requirePost(postId);
-    const authorNickname = await this.requireAuthorNickname(post.authorId);
+    const authorNickname = await this.resolveAuthorNickname(post.authorId);
     return toPostDetailResult(post, authorNickname);
   }
 
@@ -108,15 +109,12 @@ export class PostService {
     const nicknameByAuthorId = new Map<number, string>();
     for (const author of authors) {
       if (author.id !== null) {
-        nicknameByAuthorId.set(author.id, author.nickname.value);
+        nicknameByAuthorId.set(author.id, author.displayNickname());
       }
     }
 
     const items = repositoryPage.items.map((post) => {
-      const authorNickname = nicknameByAuthorId.get(post.authorId);
-      if (authorNickname === undefined) {
-        throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
-      }
+      const authorNickname = nicknameByAuthorId.get(post.authorId) ?? WITHDRAWN_MEMBER_NICKNAME;
       return toPostSummaryResult(post, authorNickname);
     });
 
@@ -138,6 +136,7 @@ export class PostService {
     validatePostId(postId);
     const newTitle = PostTitle.create(rawTitle);
     const newContent = PostContent.create(rawContent);
+    const authorNickname = await this.requireActiveAuthorNickname(actorMemberId);
     const post = await this.requirePost(postId);
     if (!post.isOwnedBy(actorMemberId)) {
       throw new PostDomainException(PostErrorCode.POST_FORBIDDEN);
@@ -145,12 +144,12 @@ export class PostService {
 
     post.update(newTitle, newContent, this.clock());
     const updated = await this.postRepository.save(post);
-    const authorNickname = await this.requireAuthorNickname(updated.authorId);
     return toPostDetailResult(updated, authorNickname);
   }
 
   public async delete(actorMemberId: number, postId: number): Promise<void> {
     validatePostId(postId);
+    await this.requireActiveAuthorNickname(actorMemberId);
     const post = await this.requirePost(postId);
     if (!post.isOwnedBy(actorMemberId)) {
       throw new PostDomainException(PostErrorCode.POST_FORBIDDEN);
@@ -170,11 +169,16 @@ export class PostService {
     return post;
   }
 
-  private async requireAuthorNickname(authorId: number): Promise<string> {
-    const member = await this.memberRepository.findById(authorId);
+  private async requireActiveAuthorNickname(authorId: number): Promise<string> {
+    const member = await this.memberRepository.findActiveById(authorId);
     if (member === null) {
       throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
     }
-    return member.nickname.value;
+    return member.displayNickname();
+  }
+
+  private async resolveAuthorNickname(authorId: number): Promise<string> {
+    const member = await this.memberRepository.findById(authorId);
+    return member === null ? WITHDRAWN_MEMBER_NICKNAME : member.displayNickname();
   }
 }

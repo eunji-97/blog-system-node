@@ -63,7 +63,7 @@ export class AuthService {
       throw new AuthException(AuthErrorCode.INVALID_CREDENTIALS);
     }
 
-    const matched = await this.passwordHasher.matches(rawPassword, member.passwordHash);
+    const matched = await this.passwordHasher.matches(rawPassword, member.requirePasswordHash());
     if (!matched) {
       throw new AuthException(AuthErrorCode.INVALID_CREDENTIALS);
     }
@@ -102,7 +102,7 @@ export class AuthService {
       throw new AuthException(AuthErrorCode.EXPIRED_REFRESH_TOKEN);
     }
 
-    const member = await this.memberRepository.findById(existing.memberId);
+    const member = await this.memberRepository.findActiveById(existing.memberId);
     if (member === null) {
       await this.refreshTokenRepository.revokeAllByTokenFamily(existing.tokenFamily);
       throw new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN);

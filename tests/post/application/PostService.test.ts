@@ -178,17 +178,47 @@ describe('PostService', () => {
       expect(minBoundaryPage.totalPages).toBe(3);
     });
 
-    it('목록 항목의 작성자가 회원 저장소에 없으면 MEMBER_NOT_FOUND 예외를 발생시킨다', async () => {
-      await postRepository.save(
+    it('목록·단건 조회 시 탈퇴하거나 미존재 작성자의 닉네임을 탈퇴한 회원으로 표시한다 (R45, AC87)', async () => {
+      const activeAuthorId = await saveMember('withdrawnpost@example.com', '곧탈퇴회원');
+      const postByWithdrawn = await postService.create(activeAuthorId, '탈퇴전글', '본문');
+      const member = await memberRepository.findById(activeAuthorId);
+      if (member === null) {
+        throw new Error('member must exist');
+      }
+      member.withdraw(new Date(baseTimeMs + 10_000));
+      await memberRepository.save(member);
+
+      const orphanPost = await postRepository.save(
         Post.create(
           777,
           PostTitle.create('고아 게시글'),
           PostContent.create('본문'),
-          new Date(baseTimeMs),
+          new Date(baseTimeMs + 20_000),
         ),
       );
 
-      await expect(postService.findPage(1, 10)).rejects.toMatchObject({
+      const detailWithdrawn = await postService.findById(postByWithdrawn.id);
+      expect(detailWithdrawn.authorNickname).toBe('탈퇴한 회원');
+
+      if (orphanPost.id === null) {
+        throw new Error('orphanPost.id must not be null');
+      }
+      const detailOrphan = await postService.findById(orphanPost.id);
+      expect(detailOrphan.authorNickname).toBe('탈퇴한 회원');
+
+      const page = await postService.findPage(1, 10);
+      expect(page.items.map((item) => item.authorNickname)).toEqual(['탈퇴한 회원', '탈퇴한 회원']);
+
+      // 탈퇴한 회원의 잔여 토큰으로 작성·수정·삭제 요청 시 MEMBER_NOT_FOUND로 차단 (AC85)
+      await expect(postService.create(activeAuthorId, '새글', '본문')).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+      await expect(
+        postService.update(activeAuthorId, postByWithdrawn.id, '수정제목', '수정본문'),
+      ).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+      await expect(postService.delete(activeAuthorId, postByWithdrawn.id)).rejects.toMatchObject({
         errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
       });
     });

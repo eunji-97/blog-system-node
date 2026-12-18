@@ -146,6 +146,7 @@ describe('AuthService', () => {
         existsByNickname: () => Promise.resolve(true),
         findByEmail: () => Promise.resolve(unsavedMember),
         findById: () => Promise.resolve(unsavedMember),
+        findActiveById: () => Promise.resolve(unsavedMember),
         findAllByIds: () => Promise.resolve([unsavedMember]),
       };
       const service = new AuthService({
@@ -194,12 +195,12 @@ describe('AuthService', () => {
       const deviceALogin = await authService.login('member@example.com', 'Password1!');
       const deviceBLogin = await authService.login('member@example.com', 'Password1!');
       const deviceARefreshed = await authService.refresh(deviceALogin.refreshToken);
-      const findByIdSpy = vi.spyOn(memberRepository, 'findById');
+      const findActiveByIdSpy = vi.spyOn(memberRepository, 'findActiveById');
 
       await expect(authService.refresh(deviceALogin.refreshToken)).rejects.toMatchObject({
         errorCode: AuthErrorCode.REUSED_REFRESH_TOKEN,
       });
-      expect(findByIdSpy).not.toHaveBeenCalled();
+      expect(findActiveByIdSpy).not.toHaveBeenCalled();
 
       await expect(authService.refresh(deviceARefreshed.refreshToken)).rejects.toMatchObject({
         errorCode: AuthErrorCode.REUSED_REFRESH_TOKEN,
@@ -232,6 +233,28 @@ describe('AuthService', () => {
         errorCode: AuthErrorCode.INVALID_REFRESH_TOKEN,
       });
 
+      const stored = await refreshTokenRepository.findByTokenHash(
+        refreshTokenHasher.hash(loginResult.refreshToken),
+      );
+      expect(stored?.revoked).toBe(true);
+    });
+
+    it('탈퇴한 회원은 기존 이메일 로그인(INVALID_CREDENTIALS)과 리프레시 재발급(INVALID_REFRESH_TOKEN)이 모두 차단된다 (AC82, AC83)', async () => {
+      const loginResult = await authService.login('member@example.com', 'Password1!');
+      const member = await memberRepository.findByEmail(Email.create('member@example.com'));
+      if (member === null) {
+        throw new Error('member must exist');
+      }
+      member.withdraw(new Date('2026-12-18T06:00:00.000Z'));
+      await memberRepository.save(member);
+
+      await expect(authService.login('member@example.com', 'Password1!')).rejects.toMatchObject({
+        errorCode: AuthErrorCode.INVALID_CREDENTIALS,
+      });
+
+      await expect(authService.refresh(loginResult.refreshToken)).rejects.toMatchObject({
+        errorCode: AuthErrorCode.INVALID_REFRESH_TOKEN,
+      });
       const stored = await refreshTokenRepository.findByTokenHash(
         refreshTokenHasher.hash(loginResult.refreshToken),
       );

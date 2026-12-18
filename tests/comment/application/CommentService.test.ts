@@ -165,7 +165,7 @@ describe('CommentService', () => {
       expect(minBoundary.totalPages).toBe(3);
     });
 
-    it('미존재 게시글은 POST_NOT_FOUND, 잘못된 postId는 INVALID_POST_ID, 고아 댓글은 MEMBER_NOT_FOUND로 거절한다 (AC69, AC70)', async () => {
+    it('미존재 게시글은 POST_NOT_FOUND, 잘못된 postId는 INVALID_POST_ID로 거절하고 탈퇴·미존재 댓글 작성자는 탈퇴한 회원으로 표시한다 (AC69, AC70, AC87)', async () => {
       await expect(commentService.findPageByPostId(999)).rejects.toMatchObject({
         errorCode: PostErrorCode.POST_NOT_FOUND,
       });
@@ -176,12 +176,39 @@ describe('CommentService', () => {
         errorCode: PostErrorCode.INVALID_POST_ID,
       });
 
-      const authorId = await saveMember('owner@example.com', '주인회원');
-      const postId = await savePost(authorId, '게시글');
+      const ownerId = await saveMember('owner@example.com', '주인회원');
+      const leavingId = await saveMember('leaving@example.com', '탈퇴댓글러');
+      const postId = await savePost(ownerId, '게시글');
+      const commentByLeaving = await commentService.create(leavingId, postId, '탈퇴 전 댓글');
+      const leavingMember = await memberRepository.findById(leavingId);
+      if (leavingMember === null) {
+        throw new Error('leavingMember must exist');
+      }
+      leavingMember.withdraw(new Date(baseTimeMs + 10_000));
+      await memberRepository.save(leavingMember);
+
       await commentRepository.save(
-        Comment.create(postId, 777, CommentContent.create('고아 댓글'), new Date(baseTimeMs)),
+        Comment.create(
+          postId,
+          777,
+          CommentContent.create('고아 댓글'),
+          new Date(baseTimeMs + 20_000),
+        ),
       );
-      await expect(commentService.findPageByPostId(postId)).rejects.toMatchObject({
+
+      const page = await commentService.findPageByPostId(postId);
+      expect(page.items.map((item) => item.authorNickname)).toEqual(['탈퇴한 회원', '탈퇴한 회원']);
+
+      // 탈퇴 회원의 잔여 토큰으로 댓글 작성·수정·삭제 요청 시 MEMBER_NOT_FOUND로 차단 (AC85)
+      await expect(commentService.create(leavingId, postId, '새 댓글')).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+      await expect(
+        commentService.update(leavingId, commentByLeaving.id, '수정 시도'),
+      ).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+      await expect(commentService.delete(leavingId, commentByLeaving.id)).rejects.toMatchObject({
         errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
       });
     });

@@ -8,5 +8,6 @@ export interface MemberRepository {
   existsByNickname(nickname: Nickname): Promise<boolean>;
   findByEmail(email: Email): Promise<Member | null>;
   findById(id: number): Promise<Member | null>;
+  findActiveById(id: number): Promise<Member | null>;
   findAllByIds(ids: readonly number[]): Promise<Member[]>;
 }

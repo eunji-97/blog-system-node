@@ -1,0 +1,1544 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Explain Diff — 6차 확장: 회원 탈퇴 (소프트 삭제 · NULL 비식별화 · 전 기기 토큰 폐기)</title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-2: #263449;
+        --border: #334155;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --green: #4ade80;
+        --green-bg: rgba(34, 197, 94, 0.14);
+        --red: #f87171;
+        --red-bg: rgba(239, 68, 68, 0.15);
+        --amber: #fbbf24;
+        --amber-bg: rgba(245, 158, 11, 0.14);
+        --purple: #c084fc;
+        --radius: 12px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Pretendard', 'Segoe UI', Roboto, 'Noto Sans KR',
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+      }
+
+      header.top-nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgba(15, 23, 42, 0.92);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .nav-inner {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .brand {
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: var(--accent);
+        letter-spacing: -0.01em;
+      }
+
+      .nav-links {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .nav-links a {
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.88rem;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        transition: background 0.15s, border-color 0.15s;
+      }
+
+      .nav-links a:hover,
+      .nav-links a.active {
+        background: var(--accent-soft);
+        border-color: rgba(56, 189, 248, 0.4);
+        color: #fff;
+      }
+
+      .progress-wrap {
+        width: 100%;
+        height: 3px;
+        background: var(--surface);
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--purple));
+        transition: width 0.12s ease-out;
+      }
+
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+
+      .hero {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(192, 132, 252, 0.12));
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        margin-bottom: 28px;
+      }
+
+      .hero-kicker {
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 4px 10px;
+        border-radius: 999px;
+        margin-bottom: 10px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: 1.75rem;
+        line-height: 1.3;
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .stat-card {
+        background: rgba(15, 23, 42, 0.65);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+      }
+
+      .stat-label {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .stat-value {
+        font-size: 1.25rem;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+
+      .stat-value.add {
+        color: var(--green);
+      }
+
+      .stat-value.del {
+        color: var(--red);
+      }
+
+      .stat-value.accent {
+        color: var(--accent);
+      }
+
+      section.doc-section {
+        margin-top: 40px;
+        scroll-margin-top: 76px;
+      }
+
+      .section-header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .step-badge {
+        background: var(--accent);
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 0.8rem;
+        padding: 3px 10px;
+        border-radius: 999px;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 1.35rem;
+      }
+
+      h3 {
+        margin: 0 0 10px;
+        font-size: 1.08rem;
+        color: #f8fafc;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+
+      .pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .pill {
+        font-size: 0.8rem;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+
+      .pill.ok {
+        background: var(--green-bg);
+        border-color: rgba(74, 222, 128, 0.35);
+        color: var(--green);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+        margin-top: 10px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        background: rgba(15, 23, 42, 0.45);
+      }
+
+      code {
+        font-family: 'JetBrains Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
+        font-size: 0.85em;
+        background: rgba(15, 23, 42, 0.7);
+        padding: 2px 6px;
+        border-radius: 5px;
+        color: #bae6fd;
+      }
+
+      .diagram-box {
+        background: #0b1220;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        overflow-x: auto;
+        margin-top: 14px;
+      }
+
+      .diagram-box svg {
+        width: 100%;
+        min-width: 760px;
+        height: auto;
+        display: block;
+      }
+
+      .walkthrough-block {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 20px;
+        scroll-margin-top: 78px;
+      }
+
+      .block-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .block-id {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--purple);
+        background: rgba(192, 132, 252, 0.14);
+        padding: 3px 9px;
+        border-radius: 999px;
+      }
+
+      .diff-code {
+        background: #0b1220;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow-x: auto;
+        margin: 12px 0;
+        font-family: 'JetBrains Mono', 'Fira Code', Menlo, Monaco, Consolas, monospace;
+        font-size: 0.81rem;
+        line-height: 1.55;
+      }
+
+      .diff-file {
+        padding: 7px 12px;
+        background: rgba(30, 41, 59, 0.9);
+        border-bottom: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+
+      .diff-lines {
+        padding: 8px 0;
+      }
+
+      .diff-line {
+        padding: 1px 12px;
+        white-space: pre;
+      }
+
+      .diff-line.add {
+        background: var(--green-bg);
+        color: #bbf7d0;
+      }
+
+      .diff-line.del {
+        background: var(--red-bg);
+        color: #fecaca;
+      }
+
+      .diff-line.ctx {
+        color: #cbd5e1;
+      }
+
+      .callout {
+        border-left: 4px solid var(--amber);
+        background: var(--amber-bg);
+        padding: 12px 14px;
+        border-radius: 0 8px 8px 0;
+        margin-top: 12px;
+        font-size: 0.9rem;
+      }
+
+      .callout.info {
+        border-left-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .callout strong {
+        display: block;
+        margin-bottom: 4px;
+        color: #fff;
+      }
+
+      .quiz-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+
+      .quiz-q {
+        font-weight: 700;
+        margin-bottom: 12px;
+        font-size: 1rem;
+      }
+
+      .quiz-tag {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 2px 8px;
+        border-radius: 999px;
+        margin-bottom: 8px;
+      }
+
+      .options {
+        display: grid;
+        gap: 8px;
+      }
+
+      .option-btn {
+        text-align: left;
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 11px 14px;
+        cursor: pointer;
+        font-size: 0.9rem;
+        line-height: 1.5;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      .option-btn:hover {
+        border-color: var(--accent);
+      }
+
+      .option-btn.selected {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .option-btn.correct {
+        border-color: var(--green);
+        background: var(--green-bg);
+        color: #dcfce7;
+      }
+
+      .option-btn.wrong {
+        border-color: var(--red);
+        background: var(--red-bg);
+        color: #fee2e2;
+      }
+
+      .quiz-actions {
+        margin-top: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        background: var(--accent);
+        color: #0f172a;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 16px;
+        font-weight: 700;
+        font-size: 0.88rem;
+        cursor: pointer;
+      }
+
+      .btn:hover {
+        filter: brightness(1.08);
+      }
+
+      .btn.secondary {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      .feedback {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: 8px;
+        font-size: 0.88rem;
+        display: none;
+      }
+
+      .feedback.show {
+        display: block;
+      }
+
+      .feedback.ok {
+        background: var(--green-bg);
+        border: 1px solid rgba(74, 222, 128, 0.35);
+      }
+
+      .feedback.fail {
+        background: var(--red-bg);
+        border: 1px solid rgba(248, 113, 113, 0.35);
+      }
+
+      .feedback a {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .gate-banner {
+        border-radius: 14px;
+        padding: 22px;
+        margin-top: 22px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .gate-banner.pass {
+        border-color: rgba(74, 222, 128, 0.55);
+        background: linear-gradient(135deg, rgba(34, 197, 94, 0.18), rgba(15, 23, 42, 0.8));
+      }
+
+      .gate-banner.hold {
+        border-color: rgba(248, 113, 113, 0.55);
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(15, 23, 42, 0.8));
+      }
+
+      .gate-title {
+        font-size: 1.2rem;
+        font-weight: 800;
+        margin-bottom: 6px;
+      }
+
+      details.file-list {
+        margin-top: 12px;
+      }
+
+      details.file-list summary {
+        cursor: pointer;
+        color: var(--accent);
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+
+      ul.compact {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+
+      ul.compact li {
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top-nav">
+      <div class="nav-inner">
+        <div class="brand">Explain Diff · blog-system-node (6차 확장: 회원 탈퇴)</div>
+        <nav class="nav-links" aria-label="문서 목차">
+          <a href="#context" data-nav="context">1. 맥락</a>
+          <a href="#intuition" data-nav="intuition">2. 직관</a>
+          <a href="#walkthrough" data-nav="walkthrough">3. 해설</a>
+          <a href="#quiz" data-nav="quiz">4. PR 게이트 퀴즈 (<span id="navQuizScore">0/5</span>)</a>
+        </nav>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="scrollProgress"></div></div>
+    </header>
+
+    <main>
+      <div class="hero">
+        <span class="hero-kicker">6차 확장 · 커밋 8fe16ae 이후 워킹 트리 전체</span>
+        <h1>회원 탈퇴: 소프트 삭제 · NULL 비식별화 · 단일 트랜잭션 토큰 폐기</h1>
+        <p>
+          원본 JPA 프로젝트(<code>ADR-0008</code>·<code>ADR-0009</code>)의 회원 탈퇴 정책을
+          <code>blog-system-node</code>에 이식하여, 개인정보 즉시 파기·동일 이메일/닉네임 재가입
+          허용·전 기기 리프레시 토큰 원자 폐기·잔여 JWT 즉시 차단·기존 게시글/댓글
+          <code>"탈퇴한 회원"</code> 표시를 구현했습니다.
+        </p>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">변경 파일 수</div>
+            <div class="stat-value accent">38개 (수정 29 · 신규 9)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">추가 / 삭제 줄 수</div>
+            <div class="stat-value">
+              <span class="add">+1,861</span> / <span class="del">-167</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">자동화 테스트</div>
+            <div class="stat-value add">397 단위/E2E · 16 MySQL</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Stryker 변이 테스트</div>
+            <div class="stat-value add">100.00% (653/653)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 1: CONTEXT -->
+      <section id="context" class="doc-section">
+        <div class="section-header">
+          <span class="step-badge">STEP 1</span>
+          <h2>맥락 (Context)</h2>
+        </div>
+
+        <div class="card">
+          <h3>해결하는 문제와 변경 배경</h3>
+          <p>
+            5차 확장까지 회원 가입·로그인·리프레시 토큰 회전·프로필 수정·게시글 CRUD·댓글 CRUD와
+            무-FK 애그리거트 ID 간접 참조(<code>ADR-0010</code>)가 완성되었습니다. 이제 회원이
+            스스로 탈퇴할 수 있는 <code>DELETE /api/v1/members/me</code> 유스케이스가 필요합니다.
+            시스템은 아래 4가지 요구를 동시에 만족해야 합니다.
+          </p>
+          <ul class="compact">
+            <li>
+              <strong>개인정보 파기 및 재가입 허용 (R40, R42, AC77, AC86)</strong>: 탈퇴 시
+              <code>email</code>, <code>nickname</code>, <code>password_hash</code>를 즉시
+              <code>NULL</code>로 비식별화하고, 동일 이메일·닉네임으로 신규 재가입을 허용해야
+              합니다.
+            </li>
+            <li>
+              <strong>본인 확인 및 전 기기 토큰 원자 폐기 (R41, R44, AC78–AC83)</strong>: 탈퇴 시
+              <code>currentRawPassword</code>를 검증하고, 단일 트랜잭션 안에서 탈퇴 저장과
+              <code>MemberWithdrawnEvent</code> 발행을 실행해 모든 기기의 리프레시 토큰을 즉시
+              폐기해야 합니다.
+            </li>
+            <li>
+              <strong>잔여 액세스 토큰 즉시 차단 (R44, AC81, AC84, AC85)</strong>: Stateless JWT
+              특성상 만료 전 액세스 토큰이 서명 검증을 통과하더라도, 모든 보호 API가 활성
+              회원(<code>ACTIVE</code>)만 조회하여 <code>404 MEMBER_NOT_FOUND</code>로 즉시
+              차단해야 합니다.
+            </li>
+            <li>
+              <strong>기존 콘텐츠 보존 및 탈퇴 작성자 표시 (R45, AC87)</strong>: 탈퇴한 회원이
+              작성한 게시글·댓글은 삭제하지 않고 유지하며, 공개 조회 응답의
+              <code>authorNickname</code>을 <code>"탈퇴한 회원"</code>으로 반환해야 합니다.
+            </li>
+          </ul>
+          <div class="pill-row">
+            <span class="pill">도메인 규칙 R40–R45</span>
+            <span class="pill">인수 조건 AC77–AC88</span>
+            <span class="pill">ADR-0011 채택</span>
+            <span class="pill ok">depcruise 위반 0건 (92 모듈)</span>
+            <span class="pill ok">ESLint 경고 0건</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>API 계약 및 변경 파일 범위</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>엔드포인트</th>
+                <th>인증</th>
+                <th>요청 본문</th>
+                <th>응답 / 핵심 오류</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>DELETE /api/v1/members/me</code></td>
+                <td>필수 (<code>Bearer</code> JWT)</td>
+                <td><code>{ "currentRawPassword": string }</code></td>
+                <td>
+                  성공 <code>204 No Content</code> · 비밀번호 누락/불일치 <code>400</code> · 미인증
+                  <code>401</code> · 미존재/기탈퇴 <code>404 MEMBER_NOT_FOUND</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <details class="file-list">
+            <summary>전체 변경 파일 38개 펼치기 (수정 29개 · 신규 9개)</summary>
+            <ul class="compact">
+              <li>
+                <strong>설계 문서 (신규 4 · 수정 2)</strong>:
+                <code>docs/domain/06-member-withdrawal.md</code>,
+                <code>docs/spec/06-member-withdrawal.md</code>,
+                <code>docs/adr/0011-member-soft-delete-anonymization-and-withdrawal.md</code>,
+                <code>docs/plan/06-member-withdrawal.md</code>, <code>README.md</code>,
+                <code>docs/journal/2026-12-18.md</code>
+              </li>
+              <li>
+                <strong>스키마·마이그레이션 (수정 1 · 신규 1)</strong>:
+                <code>prisma/schema.prisma</code>,
+                <code>prisma/migrations/20261218060641_add_member_withdrawal/migration.sql</code>
+              </li>
+              <li>
+                <strong>도메인·애플리케이션·인프라·웹 (신규 2 · 수정 14)</strong>:
+                <code>MemberStatus.ts</code>, <code>MemberWithdrawnEvent.ts</code>,
+                <code>MemberErrorCode.ts</code>, <code>Member.ts</code>,
+                <code>MemberRepository.ts</code>, <code>MemberResult.ts</code>,
+                <code>MemberService.ts</code>, <code>InMemoryMemberRepository.ts</code>,
+                <code>PrismaMemberRepository.ts</code>, <code>memberSchemas.ts</code>,
+                <code>MemberController.ts</code>, <code>memberRouter.ts</code>,
+                <code>RefreshTokenRevocationEventListener.ts</code>, <code>AuthService.ts</code>,
+                <code>PostService.ts</code>, <code>CommentService.ts</code>, <code>server.ts</code>
+              </li>
+              <li>
+                <strong>자동화 테스트 (신규 2 · 수정 12)</strong>:
+                <code>MemberWithdrawal.api.test.ts</code>,
+                <code>MemberWithdrawalFlow.e2e.test.ts</code>, <code>Member.test.ts</code>,
+                <code>MemberService.test.ts</code>, <code>InMemoryMemberRepository.test.ts</code>,
+                <code>PrismaMemberRepository.test.ts</code>,
+                <code>PrismaMemberRepository.db.test.ts</code>,
+                <code>PrismaTransactionManager.db.test.ts</code>,
+                <code>RefreshTokenRevocationEventListener.test.ts</code>,
+                <code>AuthService.test.ts</code>, <code>PostService.test.ts</code>,
+                <code>CommentService.test.ts</code>, <code>MemberRegister.api.test.ts</code>
+              </li>
+            </ul>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 2: INTUITION -->
+      <section id="intuition" class="doc-section">
+        <div class="section-header">
+          <span class="step-badge">STEP 2</span>
+          <h2>직관 (Intuition)</h2>
+        </div>
+
+        <div class="card">
+          <h3>세 가지 핵심 직관</h3>
+          <ol class="compact">
+            <li>
+              <strong>소프트 삭제 + <code>NULL</code> 비식별화의 마법</strong>: 행(<code>id</code>,
+              <code>status=WITHDRAWN</code>, <code>withdrawn_at</code>)은 감사 이력으로 남기되
+              개인정보(<code>email</code>, <code>nickname</code>, <code>password_hash</code>)는
+              <code>NULL</code>로 지웁니다. 표준 SQL과 MySQL의 <code>UNIQUE</code> 인덱스는 여러
+              행이 동시에 <code>NULL</code> 값을 갖는 것을 허용하므로, 가짜 문자열을 만들지 않고도
+              탈퇴 회원이 몇 명이든 공존하며 동일 이메일·닉네임으로 바로 재가입할 수 있습니다.
+            </li>
+            <li>
+              <strong>조회 포트 이원화: <code>findActiveById()</code> vs <code>findById()</code></strong>:
+              탈퇴 후에도 잔여 액세스 토큰(최대 1,800초)은 JWT 서명 검증을 통과할 수 있습니다.
+              그래서 <strong>쓰기·인증·내 정보</strong> 경로는 전부 <code>findActiveById()</code>를
+              호출해 탈퇴 회원을 즉시 <code>404</code>(재발급은 <code>401</code>)로 차단하고,
+              <strong>공개 게시글·댓글 조회</strong>는 <code>findById()</code>/<code>findAllByIds()</code>로
+              조회해 탈퇴·미존재 작성자를 <code>"탈퇴한 회원"</code>으로 표시합니다.
+            </li>
+            <li>
+              <strong>순환 의존 0건의 DIP 이벤트 재사용</strong>: 비밀번호 변경 때 만든
+              <code>RefreshTokenRevocationEventListener</code>가
+              <code>MemberWithdrawnEventPublisher</code>도 함께 구현합니다.
+              <code>MemberService.withdraw()</code>가 단일 트랜잭션 안에서 탈퇴 저장과 이벤트
+              발행을 실행하면, <code>auth → member</code> 단방향 경계를 그대로 유지하면서 전 기기
+              리프레시 토큰을 원자적으로 폐기합니다.
+            </li>
+          </ol>
+
+          <div class="diagram-box" aria-label="Before and After architecture diagram">
+            <svg viewBox="0 0 920 350" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker
+                  id="arrowBlue"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto"
+                >
+                  <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+                </marker>
+                <marker
+                  id="arrowGreen"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto"
+                >
+                  <path d="M0,0 L8,4 L0,8 Z" fill="#4ade80" />
+                </marker>
+                <marker
+                  id="arrowAmber"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto"
+                >
+                  <path d="M0,0 L8,4 L0,8 Z" fill="#fbbf24" />
+                </marker>
+              </defs>
+
+              <!-- Title labels -->
+              <text x="20" y="24" fill="#94a3b8" font-size="13" font-weight="700">
+                BEFORE (5차): 단일 상태 · findById 단일 조회
+              </text>
+              <text x="20" y="138" fill="#38bdf8" font-size="13" font-weight="700">
+                AFTER (6차): ACTIVE/WITHDRAWN 이중 조회 경계 + 단일 트랜잭션 탈퇴 이벤트
+              </text>
+
+              <!-- BEFORE ROW -->
+              <rect
+                x="20"
+                y="38"
+                width="260"
+                height="62"
+                rx="10"
+                fill="#1e293b"
+                stroke="#475569"
+              />
+              <text x="36" y="64" fill="#e2e8f0" font-size="12" font-weight="700">
+                members 테이블 (항상 활성 가정)
+              </text>
+              <text x="36" y="84" fill="#94a3b8" font-size="11">
+                email / nickname / password_hash NOT NULL
+              </text>
+
+              <line
+                x1="280"
+                y1="69"
+                x2="345"
+                y2="69"
+                stroke="#94a3b8"
+                stroke-width="2"
+                marker-end="url(#arrowBlue)"
+              />
+
+              <rect
+                x="355"
+                y="38"
+                width="250"
+                height="62"
+                rx="10"
+                fill="#1e293b"
+                stroke="#475569"
+              />
+              <text x="371" y="64" fill="#e2e8f0" font-size="12" font-weight="700">
+                findById() / findAllByIds() 단일 경로
+              </text>
+              <text x="371" y="84" fill="#94a3b8" font-size="11">
+                작성자 미존재 시 공개 조회도 404 실패
+              </text>
+
+              <line
+                x1="605"
+                y1="69"
+                x2="665"
+                y2="69"
+                stroke="#94a3b8"
+                stroke-width="2"
+                marker-end="url(#arrowBlue)"
+              />
+
+              <rect
+                x="675"
+                y="38"
+                width="225"
+                height="62"
+                rx="10"
+                fill="#1e293b"
+                stroke="#475569"
+              />
+              <text x="691" y="64" fill="#e2e8f0" font-size="12" font-weight="700">
+                탈퇴 API 없음
+              </text>
+              <text x="691" y="84" fill="#94a3b8" font-size="11">
+                개인정보 파기·재가입 불가
+              </text>
+
+              <!-- AFTER SECTION -->
+              <!-- Left box: DELETE /me -->
+              <rect
+                x="20"
+                y="156"
+                width="210"
+                height="168"
+                rx="10"
+                fill="#172554"
+                stroke="#38bdf8"
+                stroke-width="1.5"
+              />
+              <text x="34" y="182" fill="#38bdf8" font-size="12" font-weight="700">
+                DELETE /api/v1/members/me
+              </text>
+              <text x="34" y="204" fill="#e2e8f0" font-size="11">
+                1. currentRawPassword 검증
+              </text>
+              <text x="34" y="224" fill="#e2e8f0" font-size="11">
+                2. TransactionManager 시작
+              </text>
+              <text x="34" y="244" fill="#4ade80" font-size="11">
+                3. member.withdraw(now)
+              </text>
+              <text x="42" y="262" fill="#94a3b8" font-size="10.5">
+                status=WITHDRAWN, NULL 비식별화
+              </text>
+              <text x="34" y="284" fill="#fbbf24" font-size="11">
+                4. MemberWithdrawnEvent 발행
+              </text>
+              <text x="34" y="308" fill="#cbd5e1" font-size="11">
+                → 204 No Content (무세션)
+              </text>
+
+              <!-- Arrow to Event Listener -->
+              <line
+                x1="230"
+                y1="278"
+                x2="288"
+                y2="278"
+                stroke="#fbbf24"
+                stroke-width="2"
+                marker-end="url(#arrowAmber)"
+              />
+
+              <!-- Center-bottom: Revocation Listener -->
+              <rect
+                x="298"
+                y="246"
+                width="275"
+                height="78"
+                rx="10"
+                fill="#1e293b"
+                stroke="#fbbf24"
+                stroke-width="1.5"
+              />
+              <text x="312" y="270" fill="#fbbf24" font-size="12" font-weight="700">
+                RefreshTokenRevocationEventListener
+              </text>
+              <text x="312" y="290" fill="#e2e8f0" font-size="11">
+                동일 TX에서 revokeAllByMemberId(id)
+              </text>
+              <text x="312" y="310" fill="#94a3b8" font-size="10.5">
+                auth → member 단방향 유지 (순환 0건)
+              </text>
+
+              <!-- Arrow to Member DB -->
+              <line
+                x1="230"
+                y1="196"
+                x2="288"
+                y2="196"
+                stroke="#4ade80"
+                stroke-width="2"
+                marker-end="url(#arrowGreen)"
+              />
+
+              <!-- Center-top: MemberRepository dual port -->
+              <rect
+                x="298"
+                y="156"
+                width="275"
+                height="74"
+                rx="10"
+                fill="#1e293b"
+                stroke="#4ade80"
+                stroke-width="1.5"
+              />
+              <text x="312" y="180" fill="#4ade80" font-size="12" font-weight="700">
+                MemberRepository (이원화 조회)
+              </text>
+              <text x="312" y="200" fill="#e2e8f0" font-size="11">
+                • findActiveById() → ACTIVE만 허용
+              </text>
+              <text x="312" y="218" fill="#e2e8f0" font-size="11">
+                • findById() / findAllByIds() → 전체 복원
+              </text>
+
+              <!-- Right top: Protected writes blocked -->
+              <line
+                x1="573"
+                y1="184"
+                x2="630"
+                y2="184"
+                stroke="#38bdf8"
+                stroke-width="2"
+                marker-end="url(#arrowBlue)"
+              />
+              <rect
+                x="640"
+                y="156"
+                width="260"
+                height="74"
+                rx="10"
+                fill="#2c1620"
+                stroke="#f87171"
+              />
+              <text x="654" y="180" fill="#f87171" font-size="12" font-weight="700">
+                보호 경로 (Member · Auth · Post/Comment 쓰기)
+              </text>
+              <text x="654" y="200" fill="#fecaca" font-size="11">
+                잔여 JWT 호출 → 404 MEMBER_NOT_FOUND
+              </text>
+              <text x="654" y="218" fill="#fecaca" font-size="11">
+                재발급/구 로그인 → 401 즉시 차단
+              </text>
+
+              <!-- Right bottom: Public reads preserved -->
+              <line
+                x1="573"
+                y1="214"
+                x2="630"
+                y2="274"
+                stroke="#4ade80"
+                stroke-width="2"
+                marker-end="url(#arrowGreen)"
+              />
+              <rect
+                x="640"
+                y="246"
+                width="260"
+                height="78"
+                rx="10"
+                fill="#112822"
+                stroke="#4ade80"
+              />
+              <text x="654" y="270" fill="#4ade80" font-size="12" font-weight="700">
+                공개 조회 (게시글 단건·목록 / 댓글 목록)
+              </text>
+              <text x="654" y="290" fill="#bbf7d0" font-size="11">
+                게시글·댓글 보존 + displayNickname()
+              </text>
+              <text x="654" y="310" fill="#bbf7d0" font-size="11">
+                탈퇴·미존재 작성자 → "탈퇴한 회원" 반환
+              </text>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: WALKTHROUGH -->
+      <section id="walkthrough" class="doc-section">
+        <div class="section-header">
+          <span class="step-badge">STEP 3</span>
+          <h2>변경 해설 (Walkthrough)</h2>
+        </div>
+
+        <!-- Block 1 -->
+        <article id="block-1" class="walkthrough-block">
+          <div class="block-meta">
+            <h3>1. <code>Member</code> 도메인 상태 전이 · <code>NULL</code> 비식별화 · 접근 헬퍼</h3>
+            <span class="block-id">Block 1 · Domain (R40, R42, R43, R45)</span>
+          </div>
+          <p>
+            <code>Member</code>는 <code>ACTIVE</code>와 <code>WITHDRAWN</code> 두 상태를 가지며,
+            <code>withdraw(now)</code> 호출 시 <code>email</code>·<code>passwordHash</code>·<code>nickname</code>을
+            <code>null</code>로 비식별화하고 <code>withdrawnAt</code>에 방어적 복사본을 기록합니다.
+            <code>reconstitute()</code>는 <code>assertActiveFields()</code>와
+            <code>assertWithdrawnFields()</code>로 상태와 필드 간 불일치를 도메인 진입점에서
+            차단합니다.
+          </p>
+          <div class="diff-code">
+            <div class="diff-file">src/member/domain/MemberStatus.ts + src/member/domain/Member.ts</div>
+            <div class="diff-lines">
+              <div class="diff-line add">+ export const MemberStatus = { ACTIVE: 'ACTIVE', WITHDRAWN: 'WITHDRAWN' } as const;</div>
+              <div class="diff-line add">+ export const WITHDRAWN_MEMBER_NICKNAME = '탈퇴한 회원';</div>
+              <div class="diff-line ctx">  ...</div>
+              <div class="diff-line add">+ public requirePasswordHash(): PasswordHash {</div>
+              <div class="diff-line add">+   if (this._passwordHash === null) {</div>
+              <div class="diff-line add">+     throw new MemberDomainException(MemberErrorCode.MEMBER_ALREADY_WITHDRAWN);</div>
+              <div class="diff-line add">+   }</div>
+              <div class="diff-line add">+   return this._passwordHash;</div>
+              <div class="diff-line add">+ }</div>
+              <div class="diff-line add">+ public displayNickname(): string {</div>
+              <div class="diff-line add">+   return this._nickname === null ? WITHDRAWN_MEMBER_NICKNAME : this._nickname.value;</div>
+              <div class="diff-line add">+ }</div>
+              <div class="diff-line add">+ public withdraw(now: Date): void {</div>
+              <div class="diff-line add">+   if (this.isWithdrawn()) throw new MemberDomainException(MemberErrorCode.MEMBER_ALREADY_WITHDRAWN);</div>
+              <div class="diff-line add">+   if (!isValidDate(now)) throw new MemberDomainException(MemberErrorCode.INVALID_MEMBER_STATE);</div>
+              <div class="diff-line add">+   this._email = null; this._passwordHash = null; this._nickname = null;</div>
+              <div class="diff-line add">+   this._status = MemberStatus.WITHDRAWN;</div>
+              <div class="diff-line add">+   this._withdrawnAt = new Date(now.getTime());</div>
+              <div class="diff-line add">+ }</div>
+            </div>
+          </div>
+          <div class="callout info">
+            <strong>설계 포인트 — 왜 <code>require*()</code> 메서드를 도메인에 두었나요?</strong>
+            <code>email</code>·<code>nickname</code>·<code>passwordHash</code>가 <code>null</code>
+            허용으로 바뀌면 모든 서비스마다 <code>if (member.nickname === null)</code> 분기가
+            중복되고, 변이 테스트(Stryker)에서도 도달 불가능한 생존 변이가 생깁니다. 도메인 내부의
+            <code>requireEmail/Nickname/PasswordHash()</code>와 <code>displayNickname()</code>로
+            응집시키면 <code>Member.test.ts</code>에서 한 번에 100% 검증하면서 호출부 분기를
+            없앨 수 있습니다.
+          </div>
+        </article>
+
+        <!-- Block 2 -->
+        <article id="block-2" class="walkthrough-block">
+          <div class="block-meta">
+            <h3>2. Prisma <code>members</code> 탈퇴 스키마 및 정방향 마이그레이션</h3>
+            <span class="block-id">Block 2 · Schema &amp; Migration</span>
+          </div>
+          <p>
+            <code>MemberRecord</code>의 <code>email</code>·<code>passwordHash</code>·<code>nickname</code>을
+            nullable(<code>String?</code>)로 전환하고 <code>status</code>(기본값
+            <code>"ACTIVE"</code>)와 <code>withdrawnAt</code> 컬럼을 추가했습니다.
+            <code>uk_members_email</code>과 <code>uk_members_nickname</code> <code>UNIQUE</code>
+            인덱스는 그대로 유지합니다.
+          </p>
+          <div class="diff-code">
+            <div class="diff-file">prisma/schema.prisma + prisma/migrations/20261218060641_add_member_withdrawal/migration.sql</div>
+            <div class="diff-lines">
+              <div class="diff-line del">- email        String @unique(map: "uk_members_email") @db.VarChar(254)</div>
+              <div class="diff-line del">- passwordHash String @map("password_hash") @db.VarChar(255)</div>
+              <div class="diff-line del">- nickname     String @unique(map: "uk_members_nickname") @db.VarChar(20)</div>
+              <div class="diff-line add">+ email        String?   @unique(map: "uk_members_email") @db.VarChar(254)</div>
+              <div class="diff-line add">+ passwordHash String?   @map("password_hash") @db.VarChar(255)</div>
+              <div class="diff-line add">+ nickname     String?   @unique(map: "uk_members_nickname") @db.VarChar(20)</div>
+              <div class="diff-line add">+ status       String    @default("ACTIVE") @db.VarChar(20)</div>
+              <div class="diff-line add">+ withdrawnAt  DateTime? @map("withdrawn_at")</div>
+            </div>
+          </div>
+          <div class="callout">
+            <strong>MySQL <code>UNIQUE</code> + 다중 <code>NULL</code> 검증</strong>
+            MySQL에서 <code>NULL = NULL</code>은 참이 아니므로, 탈퇴 회원이 2명 이상 생겨 여러 행의
+            <code>email</code>·<code>nickname</code>이 모두 <code>NULL</code>이어도
+            <code>UNIQUE</code> 제약 충돌이 발생하지 않습니다. 이 동작을
+            <code>PrismaMemberRepository.db.test.ts</code>에서 실제 MySQL 8.4로 검증했습니다.
+          </div>
+        </article>
+
+        <!-- Block 3 -->
+        <article id="block-3" class="walkthrough-block">
+          <div class="block-meta">
+            <h3>3. <code>MemberRepository</code> 조회 포트 이원화 (<code>findActiveById</code> vs <code>findById</code>)</h3>
+            <span class="block-id">Block 3 · Repository Port &amp; Adapters</span>
+          </div>
+          <p>
+            <code>MemberRepository</code>에 <code>findActiveById(id)</code>를 추가했습니다.
+            <code>PrismaMemberRepository</code>와 <code>InMemoryMemberRepository</code> 모두
+            <code>existsByEmail</code>·<code>existsByNickname</code>·<code>findByEmail</code>·<code>findActiveById</code>는
+            활성 회원만 대상으로 처리하고, <code>findById</code>와 <code>findAllByIds</code>는
+            탈퇴 회원까지 그대로 복원합니다.
+          </p>
+          <div class="diff-code">
+            <div class="diff-file">src/member/domain/MemberRepository.ts + src/member/infrastructure/PrismaMemberRepository.ts</div>
+            <div class="diff-lines">
+              <div class="diff-line ctx">   findById(id: number): Promise&lt;Member | null&gt;;</div>
+              <div class="diff-line add">+  findActiveById(id: number): Promise&lt;Member | null&gt;;</div>
+              <div class="diff-line ctx">   findAllByIds(ids: readonly number[]): Promise&lt;Member[]&gt;;</div>
+              <div class="diff-line ctx">   ...</div>
+              <div class="diff-line add">+  public async findActiveById(id: number): Promise&lt;Member | null&gt; {</div>
+              <div class="diff-line add">+    const member = await this.findById(id);</div>
+              <div class="diff-line add">+    return member?.isActive() === true ? member : null;</div>
+              <div class="diff-line add">+  }</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Block 4 -->
+        <article id="block-4" class="walkthrough-block">
+          <div class="block-meta">
+            <h3>4. <code>MemberService.withdraw()</code> 단일 트랜잭션 및 DIP 이벤트 이중 구독</h3>
+            <span class="block-id">Block 4 · Application &amp; DIP Event (R41, R44)</span>
+          </div>
+          <p>
+            <code>MemberService.withdraw()</code>는 공백 비밀번호 거절 →
+            <code>findActiveById()</code> 활성 회원 조회 → <code>passwordHasher.matches()</code>
+            본인 확인을 순서대로 수행한 뒤, <code>transactionManager.runInTransaction()</code>
+            안에서 <code>member.withdraw(now)</code> 저장과
+            <code>memberWithdrawnEventPublisher.publish({ memberId })</code>를 원자적으로
+            실행합니다. <code>RefreshTokenRevocationEventListener</code>는
+            <code>MemberPasswordChangedEventPublisher</code>와
+            <code>MemberWithdrawnEventPublisher</code>를 모두 구현해 전 기기 리프레시 토큰을
+            일괄 폐기합니다.
+          </p>
+          <div class="diff-code">
+            <div class="diff-file">src/member/application/MemberService.ts + src/auth/application/RefreshTokenRevocationEventListener.ts</div>
+            <div class="diff-lines">
+              <div class="diff-line add">+ public async withdraw(memberId: number, currentRawPassword: string): Promise&lt;void&gt; {</div>
+              <div class="diff-line add">+   if (currentRawPassword.trim().length === 0) {</div>
+              <div class="diff-line add">+     throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);</div>
+              <div class="diff-line add">+   }</div>
+              <div class="diff-line add">+   const member = await this.requireActiveMember(memberId);</div>
+              <div class="diff-line add">+   const matchesCurrent = await this.passwordHasher.matches(currentRawPassword, member.requirePasswordHash());</div>
+              <div class="diff-line add">+   if (!matchesCurrent) throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);</div>
+              <div class="diff-line add">+   const now = this.clock();</div>
+              <div class="diff-line add">+   await this.transactionManager.runInTransaction(async () =&gt; {</div>
+              <div class="diff-line add">+     member.withdraw(now);</div>
+              <div class="diff-line add">+     await this.memberRepository.save(member);</div>
+              <div class="diff-line add">+     await this.memberWithdrawnEventPublisher.publish({ memberId });</div>
+              <div class="diff-line add">+   });</div>
+              <div class="diff-line add">+ }</div>
+            </div>
+          </div>
+          <div class="callout info">
+            <strong>생성자 하위 호환성 유지</strong>
+            <code>MemberService</code> 생성자의 신규 인자 2개(<code>memberWithdrawnEventPublisher</code>,
+            <code>clock</code>)에 <code>NoopMemberWithdrawnEventPublisher</code>와
+            <code>() =&gt; new Date()</code> 기본값을 두어 기존 1–5차 테스트 호출부를 깨지
+            않았습니다.
+          </div>
+        </article>
+
+        <!-- Block 5 -->
+        <article id="block-5" class="walkthrough-block">
+          <div class="block-meta">
+            <h3>5. <code>AuthService</code> · <code>PostService</code> · <code>CommentService</code> 연동</h3>
+            <span class="block-id">Block 5 · Cross-Slice Enforcement (AC82–AC87)</span>
+          </div>
+          <p>
+            탈퇴한 회원의 잔여 토큰이 어떤 쓰기 경로도 통과하지 못하도록 3개 슬라이스 서비스를
+            일괄 연동했습니다. 반면 공개 읽기 경로는 작성자가 탈퇴하거나 존재하지 않아도 오류를
+            내지 않고 <code>"탈퇴한 회원"</code>을 반환합니다.
+          </p>
+          <div class="diff-code">
+            <div class="diff-file">src/auth/application/AuthService.ts + PostService.ts + CommentService.ts</div>
+            <div class="diff-lines">
+              <div class="diff-line del">- const member = await this.memberRepository.findById(existing.memberId);</div>
+              <div class="diff-line add">+ const member = await this.memberRepository.findActiveById(existing.memberId);</div>
+              <div class="diff-line ctx">  // PostService.findPage / CommentService.findPageByPostId</div>
+              <div class="diff-line del">- if (authorNickname === undefined) throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);</div>
+              <div class="diff-line add">+ const authorNickname = nicknameByAuthorId.get(item.authorId) ?? WITHDRAWN_MEMBER_NICKNAME;</div>
+              <div class="diff-line ctx">  // PostService.update/delete &amp; CommentService.update/delete</div>
+              <div class="diff-line add">+ const authorNickname = await this.requireActiveAuthorNickname(actorMemberId);</div>
+            </div>
+          </div>
+          <div class="callout">
+            <strong>Stryker 변이 테스트가 잡아낸 회귀 사각지대</strong>
+            <code>AuthService.refresh()</code>가 <code>findById</code>에서
+            <code>findActiveById</code>로 바뀐 직후 첫 Stryker 실행에서 생존 변이 1건(99.85%)이
+            나왔습니다. 기존 <code>AuthService.test.ts</code>가 구 메서드(<code>findById</code>)를
+            스파이하고 있어 재사용 토큰 조기 차단 경로의 회귀를 놓쳤기 때문이며,
+            <code>findActiveById</code> 스파이로 교정해 즉시 <strong>100.00%</strong>를 회복했습니다.
+          </div>
+        </article>
+
+        <!-- Block 6 -->
+        <article id="block-6" class="walkthrough-block">
+          <div class="block-meta">
+            <h3>6. <code>DELETE /api/v1/members/me</code> 웹 API · 조합 루트 · 무세션 E2E</h3>
+            <span class="block-id">Block 6 · Web, Wiring &amp; E2E (AC77–AC88)</span>
+          </div>
+          <p>
+            <code>memberSchemas.ts</code>에서 <code>currentRawPasswordSchema</code>를 공용 추출해
+            <code>withdrawMemberRequestSchema</code>를 정의하고, <code>MemberController.withdraw</code>와
+            <code>memberRouter</code>(<code>DELETE /me</code>, <code>authenticateJwt</code> 보호)를
+            연결했습니다. 조합 루트(<code>src/server.ts</code>)에서는 단일
+            <code>RefreshTokenRevocationEventListener</code> 인스턴스를 비밀번호 변경과 회원 탈퇴
+            양쪽 퍼블리셔로 주입합니다.
+          </p>
+          <div class="diff-code">
+            <div class="diff-file">src/member/web/memberRouter.ts + src/server.ts</div>
+            <div class="diff-lines">
+              <div class="diff-line ctx">   router.patch('/me/password', authenticateJwt, memberController.changePassword);</div>
+              <div class="diff-line add">+  router.delete('/me', authenticateJwt, memberController.withdraw);</div>
+              <div class="diff-line ctx">   ...</div>
+              <div class="diff-line add">+  const memberService = new MemberService(</div>
+              <div class="diff-line add">+    memberRepository, passwordHasher, transactionManager,</div>
+              <div class="diff-line add">+    refreshTokenRevocationEventListener,</div>
+              <div class="diff-line add">+    refreshTokenRevocationEventListener,</div>
+              <div class="diff-line add">+  );</div>
+            </div>
+          </div>
+          <p>
+            <code>MemberWithdrawalFlow.e2e.test.ts</code>는 가입 → 다중 기기 로그인 → 게시글·댓글
+            작성 → 탈퇴(<code>204</code>) → 잔여 액세스 토큰 10개 보호 경로 전면
+            차단(<code>404</code>) → 전 기기 리프레시 토큰·로그인 차단(<code>401</code>) → 공개
+            조회 <code>"탈퇴한 회원"</code> 표시 → 동일 이메일·닉네임 재가입(<code>201</code>)까지
+            한 번에 검증합니다.
+          </p>
+        </article>
+      </section>
+
+      <!-- SECTION 4: RECALL QUIZ (PR GATE) -->
+      <section id="quiz" class="doc-section">
+        <div class="section-header">
+          <span class="step-badge">STEP 4</span>
+          <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+        </div>
+
+        <p style="color: var(--muted); margin-top: 0">
+          5문제 중 <strong>4문제 이상(80% 이상)</strong> 정답이면 <strong>PASS (PR 승인 준비 완료)</strong>,
+          3문제 이하면 <strong>HOLD (복습 필요)</strong>로 판정됩니다.
+        </p>
+
+        <div id="quizContainer"></div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px">
+          <button type="button" class="btn" id="gradeAllBtn">전체 채점 및 PR 게이트 판정</button>
+          <button type="button" class="btn secondary" id="resetQuizBtn">퀴즈 초기화</button>
+        </div>
+
+        <div id="gateBanner" class="gate-banner" style="display: none"></div>
+      </section>
+    </main>
+
+    <script>
+      const QUIZ_DATA = [
+        {
+          id: 1,
+          perspective: '1. 변경 목적 및 맥락 이해',
+          question:
+            '회원 탈퇴 시 email, nickname, password_hash를 치환 문자열(예: "탈퇴회원1") 대신 NULL로 비식별화한 핵심 이유로 가장 적절한 것은 무엇인가요?',
+          options: [
+            'Prisma가 VARCHAR 컬럼에 한글 문자열 저장을 지원하지 않기 때문이다.',
+            '값 객체(Email·Nickname·PasswordHash) 불변식을 깨지 않고 개인정보를 완전히 파기하며, MySQL UNIQUE 인덱스가 다중 NULL 행 공존을 허용해 동일 이메일·닉네임 재가입이 가능하기 때문이다.',
+            'NULL로 변경하면 MySQL이 해당 members 행을 자동으로 물리 삭제해 주기 때문이다.',
+            'JWT 서명 검증 미들웨어가 email이 NULL인 회원만 토큰을 허용하기 때문이다.',
+          ],
+          correctIndex: 1,
+          explanation:
+            '치환 문자열은 Nickname 도메인 규칙(한글·숫자 2–20자)과 충돌 위험이 있고 가짜 비밀번호 해시를 남겨야 합니다. NULL 비식별화는 개인정보를 즉시 파기하면서도 MySQL UNIQUE 인덱스의 다중 NULL 공존 규약 덕분에 동일 이메일·닉네임 재가입을 깔끔하게 지원합니다.',
+          refId: 'block-2',
+          refLabel: '해설 Block 2 (Prisma 탈퇴 스키마 및 MySQL 다중 NULL)',
+        },
+        {
+          id: 2,
+          perspective: '2. 핵심 로직 및 데이터 흐름 추적',
+          question:
+            'MemberService.withdraw()가 단일 트랜잭션 안에서 탈퇴 저장과 함께 전 기기 리프레시 토큰을 폐기하면서도 auth ↔ member 순환 의존을 만들지 않는 방식은 무엇인가요?',
+          options: [
+            'MemberService 생성자에 RefreshTokenRepository를 직접 주입해 deleteAll을 호출한다.',
+            'DB의 ON DELETE CASCADE 외래 키로 refresh_tokens 행을 자동 삭제한다.',
+            'member 계층에 MemberWithdrawnEventPublisher 포트를 두고, auth 계층의 RefreshTokenRevocationEventListener가 이를 구현해 조합 루트(server.ts)에서 주입한다.',
+            '탈퇴 요청 컨트롤러가 AuthController.logout()을 내부 HTTP 호출한다.',
+          ],
+          correctIndex: 2,
+          explanation:
+            '의존성 역전(DIP) 이벤트 패턴으로 MemberWithdrawnEventPublisher 포트는 member/application에 두고, auth/application의 RefreshTokenRevocationEventListener가 구현체를 제공해 auth → member 단방향 의존만 유지하면서 동일 트랜잭션 내에서 revokeAllByMemberId()를 실행합니다.',
+          refId: 'block-4',
+          refLabel: '해설 Block 4 (MemberService.withdraw 단일 트랜잭션 및 DIP 이벤트)',
+        },
+        {
+          id: 3,
+          perspective: '3. 엣지 케이스 및 예외 처리 동작',
+          question:
+            '회원 A가 탈퇴를 완료한 직후, 아직 만료되지 않은(잔여 유효시간 20분) 기존 액세스 토큰으로 본인 게시글 수정(PATCH /api/v1/posts/:postId)을 요청하면 시스템은 어떻게 응답하나요?',
+          options: [
+            'JWT 서명이 유효하므로 게시글 수정이 200 OK로 성공한다.',
+            'authenticateJwt 미들웨어가 DB를 조회해 401 EXPIRED_TOKEN을 반환한다.',
+            'JWT 서명 검증은 통과하지만 PostService가 findActiveById()로 활성 회원을 검증하므로 404 MEMBER_NOT_FOUND로 차단된다.',
+            '작성자 본인이 아니므로 403 POST_FORBIDDEN을 반환한다.',
+          ],
+          correctIndex: 2,
+          explanation:
+            'Stateless JWT 원칙상 authenticateJwt 미들웨어는 DB를 조회하지 않고 서명·만료만 검증합니다. 대신 PostService의 쓰기 경로(create/update/delete)가 MemberRepository.findActiveById()를 호출해 탈퇴 회원의 잔여 토큰 요청을 404 MEMBER_NOT_FOUND로 즉시 차단합니다.',
+          refId: 'block-5',
+          refLabel: '해설 Block 5 (Auth · Post · Comment 서비스 연동)',
+        },
+        {
+          id: 4,
+          perspective: '4. 설계 선택 근거 및 대안과의 트레이드오프',
+          question:
+            'MemberRepository에서 기존 findById()를 수정해 탈퇴 회원을 무조건 숨기지 않고, findActiveById()와 findById()를 별도로 분리한 이유로 옳은 것은 무엇인가요?',
+          options: [
+            '인증·프로필·쓰기 경로는 findActiveById()로 탈퇴 회원을 즉시 차단해야 하지만, 저장소 탈퇴 상태 검증과 공개 게시글·댓글 조회의 "탈퇴한 회원" 표기에는 WITHDRAWN 행까지 복원하는 findById()/findAllByIds()가 필요하기 때문이다.',
+            'Prisma가 하나의 메서드에서 status 조건을 걸 수 없기 때문이다.',
+            'findById()는 인메모리 저장소 전용이고 findActiveById()는 MySQL 전용이기 때문이다.',
+            'Express 라우터가 메서드 이름에 Active가 포함되어야만 미들웨어를 연결하기 때문이다.',
+          ],
+          correctIndex: 0,
+          explanation:
+            'findById()가 탈퇴 회원을 아예 숨겨 버리면 DB 통합 테스트에서 WITHDRAWN 상태와 withdrawnAt 저장 여부를 복원·검증할 수 없고, 탈퇴 행과 미존재 ID를 구분할 수도 없습니다. 포트를 이원화하면 보호 경로 차단과 공개 콘텐츠 표기 책임을 명확히 분리할 수 있습니다.',
+          refId: 'block-3',
+          refLabel: '해설 Block 3 (MemberRepository 조회 포트 이원화)',
+        },
+        {
+          id: 5,
+          perspective: '5. 회귀 위험 및 변경 파급 범위',
+          question:
+            '이번 6차 확장 중 AuthService.refresh()를 findById()에서 findActiveById()로 변경했을 때 Stryker 변이 테스트가 잡아낸 문제와 해결책으로 옳은 것은 무엇인가요?',
+          options: [
+            'Bcrypt 해시 비용이 너무 낮아 변이 테스트가 타임아웃되어 비용을 높였다.',
+            'AuthService.test.ts의 재사용 토큰 조기 차단 테스트가 여전히 구 메서드(findById)를 스파이하고 있어 1건의 변이가 생존했고, findActiveById 스파이로 교정해 100.00%를 회복했다.',
+            'MemberService.withdraw()가 트랜잭션을 열지 않아 변이가 생존해 NoopTransactionManager를 제거했다.',
+            'PostService.findPage()의 N+1 배치 조회가 깨져 findAllByIds를 삭제했다.',
+          ],
+          correctIndex: 1,
+          explanation:
+            '프로덕션 코드의 호출 메서드가 findById → findActiveById로 바뀌었을 때, 테스트 스파이가 옛 메서드를 감시하면 호출되지 않았음(not.toHaveBeenCalled) 단언이 항상 참이 되어 회귀를 놓칩니다. Stryker가 이를 생존 변이로 잡아내어 findActiveById 스파이로 교정했습니다.',
+          refId: 'block-5',
+          refLabel: '해설 Block 5 (Stryker 변이 테스트 회귀 사각지대 콜아웃)',
+        },
+      ];
+
+      const selectedAnswers = new Map();
+      const gradedResults = new Map();
+
+      function renderQuiz() {
+        const container = document.getElementById('quizContainer');
+        container.innerHTML = '';
+
+        QUIZ_DATA.forEach((item) => {
+          const card = document.createElement('div');
+          card.className = 'quiz-card';
+          card.id = `quiz-card-${item.id}`;
+
+          const tag = document.createElement('span');
+          tag.className = 'quiz-tag';
+          tag.textContent = item.perspective;
+          card.appendChild(tag);
+
+          const q = document.createElement('div');
+          q.className = 'quiz-q';
+          q.textContent = `Q${item.id}. ${item.question}`;
+          card.appendChild(q);
+
+          const optionsDiv = document.createElement('div');
+          optionsDiv.className = 'options';
+
+          item.options.forEach((optText, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'option-btn';
+            btn.dataset.qid = String(item.id);
+            btn.dataset.idx = String(idx);
+            btn.textContent = `${idx + 1}) ${optText}`;
+            btn.addEventListener('click', () => {
+              selectedAnswers.set(item.id, idx);
+              optionsDiv.querySelectorAll('.option-btn').forEach((b) => {
+                b.classList.remove('selected', 'correct', 'wrong');
+              });
+              btn.classList.add('selected');
+            });
+            optionsDiv.appendChild(btn);
+          });
+          card.appendChild(optionsDiv);
+
+          const actions = document.createElement('div');
+          actions.className = 'quiz-actions';
+          const checkBtn = document.createElement('button');
+          checkBtn.type = 'button';
+          checkBtn.className = 'btn secondary';
+          checkBtn.textContent = '이 문제 채점';
+          checkBtn.addEventListener('click', () => {
+            gradeSingle(item);
+            updateNavScore();
+          });
+          actions.appendChild(checkBtn);
+          card.appendChild(actions);
+
+          const feedback = document.createElement('div');
+          feedback.className = 'feedback';
+          feedback.id = `feedback-${item.id}`;
+          card.appendChild(feedback);
+
+          container.appendChild(card);
+        });
+      }
+
+      function gradeSingle(item) {
+        const chosen = selectedAnswers.get(item.id);
+        const card = document.getElementById(`quiz-card-${item.id}`);
+        const feedback = document.getElementById(`feedback-${item.id}`);
+        const buttons = card.querySelectorAll('.option-btn');
+
+        if (chosen === undefined) {
+          feedback.className = 'feedback show fail';
+          feedback.innerHTML = '<strong>보기를 먼저 선택해 주세요.</strong>';
+          gradedResults.set(item.id, false);
+          return false;
+        }
+
+        const isCorrect = chosen === item.correctIndex;
+        gradedResults.set(item.id, isCorrect);
+
+        buttons.forEach((btn, idx) => {
+          btn.classList.remove('selected', 'correct', 'wrong');
+          if (idx === item.correctIndex) {
+            btn.classList.add('correct');
+          } else if (idx === chosen && !isCorrect) {
+            btn.classList.add('wrong');
+          }
+        });
+
+        feedback.className = `feedback show ${isCorrect ? 'ok' : 'fail'}`;
+        feedback.innerHTML = `
+          <strong>${isCorrect ? '정답입니다!' : `오답입니다. (정답: ${item.correctIndex + 1}번)`}</strong>
+          <p style="margin: 6px 0">${item.explanation}</p>
+          <a href="#${item.refId}">→ ${item.refLabel} 다시 보기</a>
+        `;
+        return isCorrect;
+      }
+
+      function updateNavScore() {
+        let score = 0;
+        QUIZ_DATA.forEach((item) => {
+          if (gradedResults.get(item.id) === true) {
+            score += 1;
+          }
+        });
+        document.getElementById('navQuizScore').textContent = `${score}/${QUIZ_DATA.length}`;
+        return score;
+      }
+
+      function gradeAll() {
+        const missed = [];
+        QUIZ_DATA.forEach((item) => {
+          const ok = gradeSingle(item);
+          if (!ok) {
+            missed.push(item);
+          }
+        });
+        const score = updateNavScore();
+        const percent = Math.round((score / QUIZ_DATA.length) * 100);
+        const passed = score >= 4;
+
+        const banner = document.getElementById('gateBanner');
+        banner.style.display = 'block';
+        banner.className = `gate-banner ${passed ? 'pass' : 'hold'}`;
+
+        if (passed) {
+          banner.innerHTML = `
+            <div class="gate-title" style="color: var(--green)">PASS — PR 승인 준비 완료 (${score}/5 · ${percent}%)</div>
+            <p style="margin: 0">
+              6차 확장(회원 탈퇴)의 도메인 불변식, NULL 비식별화, 조회 포트 이원화, DIP 트랜잭션 토큰 폐기, 변이 테스트 회귀 포인트를 충분히 이해했습니다.
+            </p>
+          `;
+        } else {
+          const reviewLinks = missed
+            .map(
+              (m) =>
+                `<li><strong>Q${m.id}</strong> (${m.perspective}) — <a href="#${m.refId}" style="color: var(--accent)">${m.refLabel}</a></li>`,
+            )
+            .join('');
+          banner.innerHTML = `
+            <div class="gate-title" style="color: var(--red)">HOLD — 복습 필요 (${score}/5 · ${percent}% · 통과 기준 4/5)</div>
+            <p style="margin: 0 0 8px">아래 틀린 문제의 관련 해설 블록을 다시 확인한 뒤 재도전해 주세요.</p>
+            <ul class="compact">${reviewLinks}</ul>
+          `;
+        }
+        banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      document.getElementById('gradeAllBtn').addEventListener('click', gradeAll);
+      document.getElementById('resetQuizBtn').addEventListener('click', () => {
+        selectedAnswers.clear();
+        gradedResults.clear();
+        document.getElementById('gateBanner').style.display = 'none';
+        renderQuiz();
+        updateNavScore();
+      });
+
+      window.addEventListener('scroll', () => {
+        const docEl = document.documentElement;
+        const maxScroll = docEl.scrollHeight - docEl.clientHeight;
+        const ratio = maxScroll > 0 ? Math.min(100, Math.round((window.scrollY / maxScroll) * 100)) : 0;
+        document.getElementById('scrollProgress').style.width = `${ratio}%`;
+
+        const sections = ['context', 'intuition', 'walkthrough', 'quiz'];
+        let current = 'context';
+        for (const id of sections) {
+          const el = document.getElementById(id);
+          if (el && el.getBoundingClientRect().top <= 120) {
+            current = id;
+          }
+        }
+        document.querySelectorAll('.nav-links a').forEach((link) => {
+          link.classList.toggle('active', link.dataset.nav === current);
+        });
+      });
+
+      renderQuiz();
+    </script>
+  </body>
+</html>

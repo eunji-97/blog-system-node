@@ -11,6 +11,8 @@ export const MemberErrorCode = {
   DUPLICATE_EMAIL: 'DUPLICATE_EMAIL',
   DUPLICATE_NICKNAME: 'DUPLICATE_NICKNAME',
   MEMBER_NOT_FOUND: 'MEMBER_NOT_FOUND',
+  MEMBER_ALREADY_WITHDRAWN: 'MEMBER_ALREADY_WITHDRAWN',
+  INVALID_MEMBER_STATE: 'INVALID_MEMBER_STATE',
 } as const;
 
 export type MemberErrorCode = (typeof MemberErrorCode)[keyof typeof MemberErrorCode];
@@ -26,6 +28,8 @@ export const MEMBER_ERROR_CATEGORIES: Readonly<Record<MemberErrorCode, ErrorCate
   [MemberErrorCode.DUPLICATE_EMAIL]: ErrorCategory.CONFLICT,
   [MemberErrorCode.DUPLICATE_NICKNAME]: ErrorCategory.CONFLICT,
   [MemberErrorCode.MEMBER_NOT_FOUND]: ErrorCategory.NOT_FOUND,
+  [MemberErrorCode.MEMBER_ALREADY_WITHDRAWN]: ErrorCategory.CONFLICT,
+  [MemberErrorCode.INVALID_MEMBER_STATE]: ErrorCategory.INVALID_INPUT,
 };
 
 export const MEMBER_ERROR_DEFAULT_MESSAGES: Readonly<Record<MemberErrorCode, string>> = {
@@ -40,4 +44,6 @@ export const MEMBER_ERROR_DEFAULT_MESSAGES: Readonly<Record<MemberErrorCode, str
   [MemberErrorCode.DUPLICATE_EMAIL]: '이미 등록된 이메일입니다.',
   [MemberErrorCode.DUPLICATE_NICKNAME]: '이미 등록된 닉네임입니다.',
   [MemberErrorCode.MEMBER_NOT_FOUND]: '회원을 찾을 수 없습니다.',
+  [MemberErrorCode.MEMBER_ALREADY_WITHDRAWN]: '이미 탈퇴한 회원입니다.',
+  [MemberErrorCode.INVALID_MEMBER_STATE]: '회원 상태와 필드 구성이 올바르지 않습니다.',
 };

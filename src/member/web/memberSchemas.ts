@@ -31,12 +31,14 @@ export const changeNicknameRequestSchema = z.object({
 
 export type ChangeNicknameRequest = z.infer<typeof changeNicknameRequestSchema>;
 
+const currentRawPasswordSchema = z
+  .string({ error: '현재 원문 비밀번호는 비어 있을 수 없습니다.' })
+  .refine((value) => value.trim().length > 0, {
+    error: '현재 원문 비밀번호는 비어 있을 수 없습니다.',
+  });
+
 export const changePasswordRequestSchema = z.object({
-  currentRawPassword: z
-    .string({ error: '현재 원문 비밀번호는 비어 있을 수 없습니다.' })
-    .refine((value) => value.trim().length > 0, {
-      error: '현재 원문 비밀번호는 비어 있을 수 없습니다.',
-    }),
+  currentRawPassword: currentRawPasswordSchema,
   newRawPassword: z
     .string({ error: '신규 원문 비밀번호는 비어 있을 수 없습니다.' })
     .refine((value) => value.trim().length > 0, {
@@ -47,3 +49,9 @@ export const changePasswordRequestSchema = z.object({
 });
 
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+
+export const withdrawMemberRequestSchema = z.object({
+  currentRawPassword: currentRawPasswordSchema,
+});
+
+export type WithdrawMemberRequest = z.infer<typeof withdrawMemberRequestSchema>;

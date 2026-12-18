@@ -31,10 +31,10 @@ describe('InMemoryMemberRepository', () => {
 
     const foundByEmail = await repository.findByEmail(Email.create('FIRST@EXAMPLE.COM'));
     expect(foundByEmail?.id).toBe(1);
-    expect(foundByEmail?.nickname.value).toBe('첫회원1');
+    expect(foundByEmail?.nickname?.value).toBe('첫회원1');
 
     const foundById = await repository.findById(1);
-    expect(foundById?.email.value).toBe('first@example.com');
+    expect(foundById?.email?.value).toBe('first@example.com');
     expect(await repository.findByEmail(Email.create('absent@example.com'))).toBeNull();
     expect(await repository.findById(999)).toBeNull();
   });
@@ -131,7 +131,7 @@ describe('InMemoryMemberRepository', () => {
     first.changeNickname(Nickname.create('변경첫회원1'));
     const updated = await repository.save(first);
     expect(updated.id).toBe(first.id);
-    expect(updated.nickname.value).toBe('변경첫회원1');
+    expect(updated.nickname?.value).toBe('변경첫회원1');
     expect(await repository.existsByNickname(Nickname.create('첫회원1'))).toBe(false);
     expect(await repository.existsByNickname(Nickname.create('변경첫회원1'))).toBe(true);
 
@@ -165,5 +165,49 @@ describe('InMemoryMemberRepository', () => {
     ]);
     expect(found.map((member) => member.id)).toEqual([first.id, second.id]);
     expect(await repository.findAllByIds([])).toEqual([]);
+  });
+
+  it('탈퇴 저장 시 NULL 비식별화를 반영하고 findActiveById 제외 및 동일 이메일·닉네임 재가입을 허용한다 (R40, R42)', async () => {
+    const first = await repository.save(
+      Member.register(
+        Email.create('rejoin@example.com'),
+        PasswordHash.create('$2b$10$hash1'),
+        Nickname.create('재가입닉1'),
+      ),
+    );
+    const second = await repository.save(
+      Member.register(
+        Email.create('other@example.com'),
+        PasswordHash.create('$2b$10$hash2'),
+        Nickname.create('다른회원2'),
+      ),
+    );
+    const withdrawnAt = new Date('2026-12-18T06:00:00.000Z');
+
+    first.withdraw(withdrawnAt);
+    second.withdraw(withdrawnAt);
+    await repository.save(first);
+    await repository.save(second);
+
+    expect(await repository.existsByEmail(Email.create('rejoin@example.com'))).toBe(false);
+    expect(await repository.existsByNickname(Nickname.create('재가입닉1'))).toBe(false);
+    expect(await repository.findByEmail(Email.create('rejoin@example.com'))).toBeNull();
+    expect(await repository.findActiveById(first.id ?? 0)).toBeNull();
+
+    const reloaded = await repository.findById(first.id ?? 0);
+    expect(reloaded?.isWithdrawn()).toBe(true);
+    expect(reloaded?.email).toBeNull();
+    expect(reloaded?.nickname).toBeNull();
+    expect(reloaded?.withdrawnAt?.toISOString()).toBe('2026-12-18T06:00:00.000Z');
+
+    const rejoined = await repository.save(
+      Member.register(
+        Email.create('rejoin@example.com'),
+        PasswordHash.create('$2b$10$newhash'),
+        Nickname.create('재가입닉1'),
+      ),
+    );
+    expect(rejoined.id).not.toBe(first.id);
+    expect((await repository.findActiveById(rejoined.id ?? 0))?.id).toBe(rejoined.id);
   });
 });

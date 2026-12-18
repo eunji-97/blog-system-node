@@ -75,6 +75,15 @@
 - [x] Phase 4: `POST/GET /api/v1/posts/:postId/comments`, `PATCH/DELETE /api/v1/comments/:commentId` 웹 API 계층, 앱·서버 조립 연결 및 API 통합 테스트 검증
 - [x] Phase 5: 회원·게시글·댓글 전체 무세션 E2E 검증(`CommentFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
 
+### 6차 확장: 회원 탈퇴 (`AC77`–`AC88`)
+
+- [x] Phase 0: 회원 탈퇴 도메인(`R40`–`R45`), API 명세(`AC77`–`AC88`), ADR(`0011`), 구현 계획서 작성
+- [x] Phase 1: `MemberStatus`, `WITHDRAWN_MEMBER_NICKNAME`, `Member.withdraw()` 상태·비식별화 불변식, `MemberRepository.findActiveById()` 포트 및 변이 테스트 100% 검증
+- [x] Phase 2: Prisma `members` 탈퇴 마이그레이션(`20261218060641_add_member_withdrawal`, nullable `email`/`nickname`/`password_hash` · `status` · `withdrawn_at`) 및 MySQL 다중 `NULL` 공존·재가입 통합 검증
+- [x] Phase 3: `MemberWithdrawnEvent`, `MemberService.withdraw()`, `RefreshTokenRevocationEventListener` 이중 구독, `AuthService`·`PostService`·`CommentService` 탈퇴 회원 차단 및 `"탈퇴한 회원"` 표기 연동·변이 테스트 100% 검증
+- [x] Phase 4: `DELETE /api/v1/members/me` 웹 API 계층, 조합 루트(`src/server.ts`) 연결 및 API 통합 테스트 검증
+- [x] Phase 5: 회원 탈퇴 전체 무세션 E2E 검증(`MemberWithdrawalFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
+
 ---
 
 ## 문서 구조 (`docs/`)
