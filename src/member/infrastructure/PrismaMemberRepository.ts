@@ -102,4 +102,15 @@ export class PrismaMemberRepository implements MemberRepository {
     });
     return record === null ? null : toDomain(record);
   }
+
+  public async findAllByIds(ids: readonly number[]): Promise<Member[]> {
+    const uniqueIds = Array.from(new Set(ids));
+    if (uniqueIds.length === 0) {
+      return [];
+    }
+    const records = await resolvePrismaClient(this.prisma).memberRecord.findMany({
+      where: { id: { in: uniqueIds } },
+    });
+    return records.map(toDomain);
+  }
 }

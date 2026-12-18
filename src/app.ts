@@ -8,11 +8,15 @@ import { createErrorHandler, type ErrorLogger } from './common/web/errorHandler.
 import { type MemberService } from './member/application/MemberService.js';
 import { MemberController } from './member/web/MemberController.js';
 import { createMemberRouter } from './member/web/memberRouter.js';
+import { type PostService } from './post/application/PostService.js';
+import { PostController } from './post/web/PostController.js';
+import { createPostRouter } from './post/web/postRouter.js';
 
 export interface CreateAppOptions {
   readonly logger?: ErrorLogger;
   readonly memberService?: MemberService;
   readonly authService?: AuthService;
+  readonly postService?: PostService;
   readonly tokenProvider?: TokenProvider;
 }
 
@@ -39,6 +43,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
   if (options.authService !== undefined) {
     const authController = new AuthController(options.authService);
     app.use('/api/v1/auth', createAuthRouter(authController));
+  }
+
+  if (options.postService !== undefined) {
+    const postController = new PostController(options.postService);
+    app.use('/api/v1/posts', createPostRouter(postController, authenticateJwt));
   }
 
   app.use(createErrorHandler(options.logger));

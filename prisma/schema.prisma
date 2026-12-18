@@ -8,12 +8,27 @@ datasource db {
 }
 
 model MemberRecord {
-  id           Int    @id @default(autoincrement())
-  email        String @unique(map: "uk_members_email") @db.VarChar(254)
-  passwordHash String @map("password_hash") @db.VarChar(255)
-  nickname     String @unique(map: "uk_members_nickname") @db.VarChar(20)
+  id           Int          @id @default(autoincrement())
+  email        String       @unique(map: "uk_members_email") @db.VarChar(254)
+  passwordHash String       @map("password_hash") @db.VarChar(255)
+  nickname     String       @unique(map: "uk_members_nickname") @db.VarChar(20)
+  posts        PostRecord[]
 
   @@map("members")
+}
+
+model PostRecord {
+  id        Int          @id @default(autoincrement())
+  authorId  Int          @map("author_id")
+  title     String       @db.VarChar(100)
+  content   String       @db.Text
+  createdAt DateTime     @map("created_at")
+  updatedAt DateTime     @map("updated_at")
+  author    MemberRecord @relation(fields: [authorId], references: [id], map: "fk_posts_author_id")
+
+  @@index([authorId], map: "idx_posts_author_id")
+  @@index([createdAt, id], map: "idx_posts_created_at_id")
+  @@map("posts")
 }
 
 model RefreshTokenRecord {

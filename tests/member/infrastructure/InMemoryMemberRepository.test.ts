@@ -140,4 +140,30 @@ describe('InMemoryMemberRepository', () => {
       errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
     });
   });
+
+  it('findAllByIds로 중복 식별자를 제거해 존재하는 회원만 일괄 조회한다', async () => {
+    const first = await repository.save(
+      Member.register(
+        Email.create('batch1@example.com'),
+        PasswordHash.create('$2b$10$hash1'),
+        Nickname.create('배치회원1'),
+      ),
+    );
+    const second = await repository.save(
+      Member.register(
+        Email.create('batch2@example.com'),
+        PasswordHash.create('$2b$10$hash2'),
+        Nickname.create('배치회원2'),
+      ),
+    );
+
+    const found = await repository.findAllByIds([
+      first.id ?? 0,
+      first.id ?? 0,
+      second.id ?? 0,
+      999,
+    ]);
+    expect(found.map((member) => member.id)).toEqual([first.id, second.id]);
+    expect(await repository.findAllByIds([])).toEqual([]);
+  });
 });

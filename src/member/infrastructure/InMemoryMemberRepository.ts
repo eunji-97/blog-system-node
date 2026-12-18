@@ -64,6 +64,17 @@ export class InMemoryMemberRepository implements MemberRepository {
     return Promise.resolve(this.store.get(id) ?? null);
   }
 
+  public findAllByIds(ids: readonly number[]): Promise<Member[]> {
+    const members: Member[] = [];
+    for (const id of new Set(ids)) {
+      const member = this.store.get(id);
+      if (member !== undefined) {
+        members.push(member);
+      }
+    }
+    return Promise.resolve(members);
+  }
+
   public clear(): void {
     this.store.clear();
     this.nextId = 1;

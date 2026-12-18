@@ -123,4 +123,31 @@ describe('PrismaMemberRepository (MySQL integration)', () => {
       errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
     });
   });
+
+  it('findAllByIds로 MySQL에서 여러 회원을 한 번에 일괄 조회한다', async () => {
+    const first = await repository.save(
+      Member.register(
+        Email.create('multi1@example.com'),
+        PasswordHash.create('$2b$10$hash1'),
+        Nickname.create('일괄회원1'),
+      ),
+    );
+    const second = await repository.save(
+      Member.register(
+        Email.create('multi2@example.com'),
+        PasswordHash.create('$2b$10$hash2'),
+        Nickname.create('일괄회원2'),
+      ),
+    );
+    if (first.id === null || second.id === null) {
+      throw new Error('saved ids must not be null');
+    }
+
+    const found = await repository.findAllByIds([first.id, first.id, second.id, 999999]);
+    expect(found.map((member) => member.id).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([
+      first.id,
+      second.id,
+    ]);
+    expect(await repository.findAllByIds([])).toEqual([]);
+  });
 });

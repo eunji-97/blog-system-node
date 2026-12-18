@@ -1,0 +1,163 @@
+import { MemberDomainException } from '../../member/domain/MemberDomainException.js';
+import { MemberErrorCode } from '../../member/domain/MemberErrorCode.js';
+import { type MemberRepository } from '../../member/domain/MemberRepository.js';
+import { Post } from '../domain/Post.js';
+import { PostContent } from '../domain/PostContent.js';
+import { PostDomainException } from '../domain/PostDomainException.js';
+import { PostErrorCode } from '../domain/PostErrorCode.js';
+import { type PostRepository } from '../domain/PostRepository.js';
+import { PostTitle } from '../domain/PostTitle.js';
+import {
+  type PostDetailResult,
+  type PostPageResult,
+  toPostDetailResult,
+  toPostSummaryResult,
+} from './PostResult.js';
+
+export type PostClock = () => Date;
+
+function validatePostId(postId: number): void {
+  if (!Number.isSafeInteger(postId) || postId <= 0) {
+    throw new PostDomainException(PostErrorCode.INVALID_POST_ID);
+  }
+}
+
+function validatePagination(page: number, size: number): void {
+  const invalidPage = !Number.isSafeInteger(page) || page < PostService.MIN_PAGE;
+  const invalidSize =
+    !Number.isSafeInteger(size) || size < PostService.MIN_SIZE || size > PostService.MAX_SIZE;
+  if (invalidPage || invalidSize) {
+    throw new PostDomainException(PostErrorCode.INVALID_PAGINATION);
+  }
+}
+
+export class PostService {
+  public static readonly DEFAULT_PAGE = 1;
+  public static readonly MIN_PAGE = 1;
+  public static readonly DEFAULT_SIZE = 10;
+  public static readonly MIN_SIZE = 1;
+  public static readonly MAX_SIZE = 50;
+
+  private readonly postRepository: PostRepository;
+  private readonly memberRepository: MemberRepository;
+  private readonly clock: PostClock;
+
+  public constructor(
+    postRepository: PostRepository,
+    memberRepository: MemberRepository,
+    clock: PostClock = () => new Date(),
+  ) {
+    this.postRepository = postRepository;
+    this.memberRepository = memberRepository;
+    this.clock = clock;
+  }
+
+  public async create(
+    authorId: number,
+    rawTitle: string,
+    rawContent: string,
+  ): Promise<PostDetailResult> {
+    const title = PostTitle.create(rawTitle);
+    const content = PostContent.create(rawContent);
+    const newPost = Post.create(authorId, title, content, this.clock());
+    const authorNickname = await this.requireAuthorNickname(authorId);
+    const saved = await this.postRepository.save(newPost);
+    return toPostDetailResult(saved, authorNickname);
+  }
+
+  public async findById(postId: number): Promise<PostDetailResult> {
+    validatePostId(postId);
+    const post = await this.requirePost(postId);
+    const authorNickname = await this.requireAuthorNickname(post.authorId);
+    return toPostDetailResult(post, authorNickname);
+  }
+
+  public async findPage(
+    page: number = PostService.DEFAULT_PAGE,
+    size: number = PostService.DEFAULT_SIZE,
+  ): Promise<PostPageResult> {
+    validatePagination(page, size);
+    const repositoryPage = await this.postRepository.findPage({ page, size });
+    const totalPages = Math.ceil(repositoryPage.totalElements / size);
+    if (repositoryPage.items.length === 0) {
+      return {
+        items: [],
+        page,
+        size,
+        totalElements: repositoryPage.totalElements,
+        totalPages,
+      };
+    }
+
+    const authorIds = Array.from(new Set(repositoryPage.items.map((post) => post.authorId)));
+    const authors = await this.memberRepository.findAllByIds(authorIds);
+    const nicknameByAuthorId = new Map<number, string>();
+    for (const author of authors) {
+      if (author.id !== null) {
+        nicknameByAuthorId.set(author.id, author.nickname.value);
+      }
+    }
+
+    const items = repositoryPage.items.map((post) => {
+      const authorNickname = nicknameByAuthorId.get(post.authorId);
+      if (authorNickname === undefined) {
+        throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
+      }
+      return toPostSummaryResult(post, authorNickname);
+    });
+
+    return {
+      items,
+      page,
+      size,
+      totalElements: repositoryPage.totalElements,
+      totalPages,
+    };
+  }
+
+  public async update(
+    actorMemberId: number,
+    postId: number,
+    rawTitle: string,
+    rawContent: string,
+  ): Promise<PostDetailResult> {
+    validatePostId(postId);
+    const newTitle = PostTitle.create(rawTitle);
+    const newContent = PostContent.create(rawContent);
+    const post = await this.requirePost(postId);
+    if (!post.isOwnedBy(actorMemberId)) {
+      throw new PostDomainException(PostErrorCode.POST_FORBIDDEN);
+    }
+
+    post.update(newTitle, newContent, this.clock());
+    const updated = await this.postRepository.save(post);
+    const authorNickname = await this.requireAuthorNickname(updated.authorId);
+    return toPostDetailResult(updated, authorNickname);
+  }
+
+  public async delete(actorMemberId: number, postId: number): Promise<void> {
+    validatePostId(postId);
+    const post = await this.requirePost(postId);
+    if (!post.isOwnedBy(actorMemberId)) {
+      throw new PostDomainException(PostErrorCode.POST_FORBIDDEN);
+    }
+
+    await this.postRepository.deleteById(postId);
+  }
+
+  private async requirePost(postId: number): Promise<Post> {
+    const post = await this.postRepository.findById(postId);
+    if (post === null) {
+      throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
+    }
+    return post;
+  }
+
+  private async requireAuthorNickname(authorId: number): Promise<string> {
+    const member = await this.memberRepository.findById(authorId);
+    if (member === null) {
+      throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
+    }
+    return member.nickname.value;
+  }
+}

@@ -1,0 +1,315 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Email } from '../../../src/member/domain/Email.js';
+import { Member } from '../../../src/member/domain/Member.js';
+import { MemberErrorCode } from '../../../src/member/domain/MemberErrorCode.js';
+import { Nickname } from '../../../src/member/domain/Nickname.js';
+import { PasswordHash } from '../../../src/member/domain/PasswordHash.js';
+import { InMemoryMemberRepository } from '../../../src/member/infrastructure/InMemoryMemberRepository.js';
+import {
+  toPostDetailResult,
+  toPostSummaryResult,
+} from '../../../src/post/application/PostResult.js';
+import { PostService } from '../../../src/post/application/PostService.js';
+import { Post } from '../../../src/post/domain/Post.js';
+import { PostContent } from '../../../src/post/domain/PostContent.js';
+import { PostErrorCode } from '../../../src/post/domain/PostErrorCode.js';
+import { PostTitle } from '../../../src/post/domain/PostTitle.js';
+import { InMemoryPostRepository } from '../../../src/post/infrastructure/InMemoryPostRepository.js';
+
+describe('PostService', () => {
+  const baseTimeMs = Date.parse('2026-12-18T01:00:00.000Z');
+  let nowMs: number;
+  let postRepository: InMemoryPostRepository;
+  let memberRepository: InMemoryMemberRepository;
+  let postService: PostService;
+
+  beforeEach(() => {
+    nowMs = baseTimeMs;
+    postRepository = new InMemoryPostRepository();
+    memberRepository = new InMemoryMemberRepository();
+    postService = new PostService(postRepository, memberRepository, () => new Date(nowMs));
+  });
+
+  async function saveMember(email: string, nickname: string): Promise<number> {
+    const saved = await memberRepository.save(
+      Member.register(
+        Email.create(email),
+        PasswordHash.create('$2b$10$postservicehash'),
+        Nickname.create(nickname),
+      ),
+    );
+    if (saved.id === null) {
+      throw new Error('saved member id must not be null');
+    }
+    return saved.id;
+  }
+
+  describe('create (게시글 작성)', () => {
+    it('존재하는 작성자가 유효한 제목·본문으로 게시글을 작성하면 상세 결과를 반환한다 (R25–R29, AC47)', async () => {
+      const authorId = await saveMember('author@example.com', '작성자하나');
+
+      const created = await postService.create(authorId, '  새 게시글 제목  ', '첫 줄\n둘째 줄');
+
+      expect(created).toEqual({
+        id: 1,
+        authorId,
+        authorNickname: '작성자하나',
+        title: '새 게시글 제목',
+        content: '첫 줄\n둘째 줄',
+        createdAt: new Date(baseTimeMs),
+        updatedAt: new Date(baseTimeMs),
+      });
+    });
+
+    it('기본 시계(clock 미주입)로도 게시글 작성 시각을 생성한다', async () => {
+      const authorId = await saveMember('clock@example.com', '시계회원');
+      const serviceWithDefaultClock = new PostService(postRepository, memberRepository);
+
+      const beforeMs = Date.now();
+      const created = await serviceWithDefaultClock.create(authorId, '기본 시계 제목', '본문');
+      const afterMs = Date.now();
+
+      expect(created.createdAt.getTime()).toBeGreaterThanOrEqual(beforeMs);
+      expect(created.createdAt.getTime()).toBeLessThanOrEqual(afterMs);
+    });
+
+    it('존재하지 않는 회원의 게시글 작성 요청을 MEMBER_NOT_FOUND로 거절한다 (R29, AC50)', async () => {
+      await expect(postService.create(999, '제목', '본문')).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+    });
+
+    it('제목·본문 정책 위반을 각각 INVALID_POST_TITLE, INVALID_POST_CONTENT로 거절한다 (AC48, AC49)', async () => {
+      const authorId = await saveMember('valid@example.com', '유효회원');
+
+      await expect(postService.create(authorId, '   ', '본문')).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_TITLE,
+      });
+      await expect(postService.create(authorId, '제목', '   \n  ')).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_CONTENT,
+      });
+    });
+  });
+
+  describe('findById (게시글 단건 조회)', () => {
+    it('존재하는 게시글을 작성자의 최신 닉네임과 함께 조회한다 (AC51)', async () => {
+      const authorId = await saveMember('reader@example.com', '초기닉네임');
+      const created = await postService.create(authorId, '조회 제목', '조회 본문');
+
+      const author = await memberRepository.findById(authorId);
+      author?.changeNickname(Nickname.create('변경닉네임'));
+      if (author !== null) {
+        await memberRepository.save(author);
+      }
+
+      const found = await postService.findById(created.id);
+      expect(found.id).toBe(created.id);
+      expect(found.authorNickname).toBe('변경닉네임');
+      expect(found.content).toBe('조회 본문');
+    });
+
+    it('미존재 게시글은 POST_NOT_FOUND로, 잘못된 식별자는 INVALID_POST_ID로 거절한다 (AC52)', async () => {
+      await expect(postService.findById(999)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+      await expect(postService.findById(0)).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_ID,
+      });
+      await expect(postService.findById(-1)).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_ID,
+      });
+      await expect(postService.findById(1.5)).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_ID,
+      });
+    });
+  });
+
+  describe('findPage (게시글 목록 페이징 조회)', () => {
+    it('기본 페이징(page=1, size=10)과 지정 페이징으로 최신순 요약 목록을 반환하고 작성자를 일괄 조회한다 (R31, AC53, AC54)', async () => {
+      const authorA = await saveMember('a@example.com', '작성자에이');
+      const authorB = await saveMember('b@example.com', '작성자비');
+
+      const findAllByIdsSpy = vi.spyOn(memberRepository, 'findAllByIds');
+
+      const empty = await postService.findPage();
+      expect(empty).toEqual({
+        items: [],
+        page: 1,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+      expect(findAllByIdsSpy).not.toHaveBeenCalled();
+
+      await postService.create(authorA, '글1', '본문1');
+      nowMs = baseTimeMs + 1000;
+      await postService.create(authorA, '글2', '본문2');
+      nowMs = baseTimeMs + 2000;
+      await postService.create(authorB, '글3', '본문3');
+
+      const page1 = await postService.findPage(1, 2);
+      expect(page1.page).toBe(1);
+      expect(page1.size).toBe(2);
+      expect(page1.totalElements).toBe(3);
+      expect(page1.totalPages).toBe(2);
+      expect(
+        page1.items.map((item) => ({ id: item.id, authorNickname: item.authorNickname })),
+      ).toEqual([
+        { id: 3, authorNickname: '작성자비' },
+        { id: 2, authorNickname: '작성자에이' },
+      ]);
+      expect('content' in (page1.items[0] ?? {})).toBe(false);
+
+      const defaultPage = await postService.findPage();
+      expect(defaultPage.items).toHaveLength(3);
+      expect(findAllByIdsSpy).toHaveBeenLastCalledWith([authorB, authorA]);
+
+      const maxBoundaryPage = await postService.findPage(1, 50);
+      expect(maxBoundaryPage.size).toBe(50);
+      expect(maxBoundaryPage.totalPages).toBe(1);
+
+      const minBoundaryPage = await postService.findPage(1, 1);
+      expect(minBoundaryPage.size).toBe(1);
+      expect(minBoundaryPage.totalPages).toBe(3);
+    });
+
+    it('목록 항목의 작성자가 회원 저장소에 없으면 MEMBER_NOT_FOUND 예외를 발생시킨다', async () => {
+      await postRepository.save(
+        Post.create(
+          777,
+          PostTitle.create('고아 게시글'),
+          PostContent.create('본문'),
+          new Date(baseTimeMs),
+        ),
+      );
+
+      await expect(postService.findPage(1, 10)).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+    });
+
+    it.each([
+      { label: 'page 0', page: 0, size: 10 },
+      { label: 'page 음수', page: -1, size: 10 },
+      { label: 'page 소수', page: 1.5, size: 10 },
+      { label: 'size 0', page: 1, size: 0 },
+      { label: 'size 51 초과', page: 1, size: 51 },
+      { label: 'size 소수', page: 1, size: 10.5 },
+    ])(
+      '유효하지 않은 페이징 파라미터($label)를 INVALID_PAGINATION으로 거절한다 (AC55)',
+      async ({ page, size }) => {
+        await expect(postService.findPage(page, size)).rejects.toMatchObject({
+          errorCode: PostErrorCode.INVALID_PAGINATION,
+        });
+      },
+    );
+  });
+
+  describe('update (게시글 수정)', () => {
+    it('작성자 본인이 수정하면 제목·본문·updatedAt을 갱신하고 상세 결과를 반환한다 (R30, R32, AC56)', async () => {
+      const authorId = await saveMember('editor@example.com', '수정회원');
+      const created = await postService.create(authorId, '원래 제목', '원래 본문');
+
+      nowMs = baseTimeMs + 60_000;
+      const updated = await postService.update(
+        authorId,
+        created.id,
+        '  변경된 제목  ',
+        '변경된 본문',
+      );
+
+      expect(updated).toEqual({
+        id: created.id,
+        authorId,
+        authorNickname: '수정회원',
+        title: '변경된 제목',
+        content: '변경된 본문',
+        createdAt: new Date(baseTimeMs),
+        updatedAt: new Date(baseTimeMs + 60_000),
+      });
+    });
+
+    it('작성자가 아닌 타인의 수정 요청을 POST_FORBIDDEN으로 거절하고 게시글을 변경하지 않는다 (R30, AC57)', async () => {
+      const ownerId = await saveMember('owner@example.com', '소유자1');
+      const otherId = await saveMember('other@example.com', '타인회원2');
+      const created = await postService.create(ownerId, '소유자 제목', '소유자 본문');
+
+      await expect(
+        postService.update(otherId, created.id, '탈취 제목', '탈취 본문'),
+      ).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_FORBIDDEN,
+      });
+
+      const unchanged = await postService.findById(created.id);
+      expect(unchanged.title).toBe('소유자 제목');
+      expect(unchanged.content).toBe('소유자 본문');
+    });
+
+    it('미존재 게시글은 POST_NOT_FOUND, 잘못된 식별자는 INVALID_POST_ID, 정책 위반은 400 오류로 거절한다 (AC58, AC59)', async () => {
+      const ownerId = await saveMember('err@example.com', '오류회원');
+      const created = await postService.create(ownerId, '제목', '본문');
+
+      await expect(postService.update(ownerId, 0, '새 제목', '새 본문')).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_ID,
+      });
+      await expect(postService.update(ownerId, 999, '새 제목', '새 본문')).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+      await expect(postService.update(ownerId, created.id, '', '새 본문')).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_TITLE,
+      });
+      await expect(postService.update(ownerId, created.id, '새 제목', '')).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_CONTENT,
+      });
+    });
+  });
+
+  describe('delete (게시글 하드 삭제)', () => {
+    it('작성자 본인이 삭제하면 게시글을 영구 삭제하고 이후 조회 시 POST_NOT_FOUND를 반환한다 (R30, R32, AC60)', async () => {
+      const ownerId = await saveMember('deleter@example.com', '삭제회원');
+      const created = await postService.create(ownerId, '삭제할 글', '본문');
+
+      await postService.delete(ownerId, created.id);
+
+      await expect(postService.findById(created.id)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+    });
+
+    it('타인의 삭제 요청은 POST_FORBIDDEN, 미존재는 POST_NOT_FOUND, 잘못된 식별자는 INVALID_POST_ID로 거절한다 (AC61)', async () => {
+      const ownerId = await saveMember('own@example.com', '주인회원');
+      const otherId = await saveMember('stranger@example.com', '외부회원');
+      const created = await postService.create(ownerId, '보호할 글', '본문');
+
+      await expect(postService.delete(otherId, created.id)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_FORBIDDEN,
+      });
+      expect((await postService.findById(created.id)).id).toBe(created.id);
+
+      await expect(postService.delete(ownerId, 999)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+      await expect(postService.delete(ownerId, 0)).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_ID,
+      });
+    });
+  });
+
+  describe('PostResult 변환 가드', () => {
+    it('영속화되지 않은 게시글(id === null)은 결과 객체로 변환할 수 없다', () => {
+      const unsaved = Post.create(
+        1,
+        PostTitle.create('미저장'),
+        PostContent.create('본문'),
+        new Date(baseTimeMs),
+      );
+
+      expect(() => toPostDetailResult(unsaved, '닉네임')).toThrow(
+        '영속화되지 않은 게시글은 결과로 변환할 수 없습니다.',
+      );
+      expect(() => toPostSummaryResult(unsaved, '닉네임')).toThrow(
+        '영속화되지 않은 게시글은 결과로 변환할 수 없습니다.',
+      );
+    });
+  });
+});

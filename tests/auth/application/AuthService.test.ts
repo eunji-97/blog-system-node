@@ -146,6 +146,7 @@ describe('AuthService', () => {
         existsByNickname: () => Promise.resolve(true),
         findByEmail: () => Promise.resolve(unsavedMember),
         findById: () => Promise.resolve(unsavedMember),
+        findAllByIds: () => Promise.resolve([unsavedMember]),
       };
       const service = new AuthService({
         memberRepository: brokenRepository,

@@ -13,6 +13,8 @@ import { createPrismaClient } from './common/infrastructure/prisma.js';
 import { PrismaTransactionManager } from './common/infrastructure/PrismaTransactionManager.js';
 import { MemberService } from './member/application/MemberService.js';
 import { PrismaMemberRepository } from './member/infrastructure/PrismaMemberRepository.js';
+import { PostService } from './post/application/PostService.js';
+import { PrismaPostRepository } from './post/infrastructure/PrismaPostRepository.js';
 
 const logger = createLogger();
 const rawPort = process.env['PORT'] ?? '3000';
@@ -25,6 +27,7 @@ if (Number.isNaN(port) || port <= 0) {
 const prisma = createPrismaClient();
 const transactionManager = new PrismaTransactionManager(prisma);
 const memberRepository = new PrismaMemberRepository(prisma);
+const postRepository = new PrismaPostRepository(prisma);
 const refreshTokenRepository = new PrismaRefreshTokenRepository(prisma);
 const passwordChangedEventPublisher = new RefreshTokenRevocationEventListener(
   refreshTokenRepository,
@@ -50,8 +53,9 @@ const authService = new AuthService({
   refreshTokenHasher,
   refreshTokenExpirationSeconds: jwtConfig.refreshTokenExpirationSeconds,
 });
+const postService = new PostService(postRepository, memberRepository);
 
-const app = createApp({ logger, memberService, authService, tokenProvider });
+const app = createApp({ logger, memberService, authService, postService, tokenProvider });
 
 app.listen(port, () => {
   logger.info({ port }, 'blog-system-node server started');

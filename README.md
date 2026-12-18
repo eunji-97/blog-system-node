@@ -57,6 +57,15 @@
 - [x] Phase 3: `MemberService.changePassword()`, `PATCH /api/v1/members/me/password` API(`204 No Content`), 조합 루트 연결 및 단위·API 통합 테스트
 - [x] Phase 4: 다중 기기 회원 프로필·비밀번호 수정 전체 무세션 E2E 검증, Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
 
+### 4차 확장: 게시글 CRUD · 작성자 인가 (`AC47`–`AC62`)
+
+- [x] Phase 0: 게시글 도메인(`R25`–`R32`), API 명세(`AC47`–`AC62`), ADR(`0008`), 구현 계획서 작성
+- [x] Phase 1: `PostErrorCode`, `PostDomainException`, `PostTitle`, `PostContent`, `Post` 순수 도메인 엔티티 및 변이 테스트 100% 검증
+- [x] Phase 2: `PostRepository` 포트, Prisma `posts` 마이그레이션(`20261218010504_add_posts`) 및 `InMemoryPostRepository`·`PrismaPostRepository` MySQL 통합 검증
+- [x] Phase 3: `MemberRepository.findAllByIds()`(N+1 방지), `PostResult`, `PostService` 5개 유스케이스 및 변이 테스트 100% 검증
+- [x] Phase 4: `POST/GET/PATCH/DELETE /api/v1/posts` 웹 API 계층(`GET` 비회원 공개, 쓰기 JWT 보호), 앱·서버 조립 연결 및 API 통합 테스트 검증
+- [x] Phase 5: 회원·게시글 전체 무세션 E2E 검증(`PostFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
+
 ---
 
 ## 문서 구조 (`docs/`)

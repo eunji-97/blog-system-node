@@ -13,6 +13,7 @@ function createMockPrisma() {
     update: vi.fn(),
     count: vi.fn(),
     findUnique: vi.fn(),
+    findMany: vi.fn(),
   };
   return {
     prisma: { memberRecord } as unknown as PrismaClient,
@@ -155,5 +156,33 @@ describe('PrismaMemberRepository (unit)', () => {
     await expect(repository.save(existing)).rejects.toMatchObject({
       errorCode: MemberErrorCode.DUPLICATE_NICKNAME,
     });
+  });
+
+  it('findAllByIds는 빈 배열이면 조회를 생략하고, 중복 식별자를 제거해 findMany로 일괄 조회한다', async () => {
+    const { prisma, memberRecord } = createMockPrisma();
+    memberRecord.findMany.mockResolvedValueOnce([
+      {
+        id: 1,
+        email: 'a@example.com',
+        passwordHash: '$2b$10$hash1',
+        nickname: '회원일',
+      },
+      {
+        id: 2,
+        email: 'b@example.com',
+        passwordHash: '$2b$10$hash2',
+        nickname: '회원이',
+      },
+    ]);
+
+    const repository = new PrismaMemberRepository(prisma);
+    expect(await repository.findAllByIds([])).toEqual([]);
+    expect(memberRecord.findMany).not.toHaveBeenCalled();
+
+    const members = await repository.findAllByIds([1, 2, 1]);
+    expect(memberRecord.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [1, 2] } },
+    });
+    expect(members.map((member) => member.id)).toEqual([1, 2]);
   });
 });
