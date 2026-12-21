@@ -38,10 +38,12 @@ export class CommentController {
   public listByPost = async (req: Request, res: Response): Promise<void> => {
     const params = postCommentsParamSchema.parse(req.params);
     const query = listCommentsQuerySchema.parse(req.query);
+    const viewerMemberId = (req as AuthenticatedRequest).authenticatedMemberId;
     const result = await this.commentService.findPageByPostId(
       params.postId,
       query.page,
       query.size,
+      viewerMemberId,
     );
     res.status(200).json(toCommentPageResponse(result));
   };

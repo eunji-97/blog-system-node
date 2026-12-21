@@ -68,6 +68,7 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
         authorNickname: '작성자하나',
         title: '첫 번째 게시글',
         content: '첫 줄\n둘째 줄',
+        visibility: 'PUBLIC',
         createdAt: '2026-12-18T01:00:00.000Z',
         updatedAt: '2026-12-18T01:00:00.000Z',
       });
@@ -157,6 +158,7 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
         authorNickname: '작성자비',
         title: '글3',
         content: '본문3',
+        visibility: 'PUBLIC',
         createdAt: '2026-12-18T01:00:02.000Z',
         updatedAt: '2026-12-18T01:00:02.000Z',
       });
@@ -250,6 +252,7 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
         authorNickname: '소유자1',
         title: '수정된 제목',
         content: '수정된 본문',
+        visibility: 'PUBLIC',
         createdAt: '2026-12-18T01:00:00.000Z',
         updatedAt: '2026-12-18T01:00:30.000Z',
       });

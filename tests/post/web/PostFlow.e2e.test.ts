@@ -170,6 +170,7 @@ describe('회원 가입·로그인 → 게시글 작성 → 공개 조회 → �
       authorNickname: '새닉네임에이',
       title: '수정 완료 제목',
       content: '수정 완료 본문',
+      visibility: 'PUBLIC',
       createdAt: '2026-12-18T01:00:00.000Z',
       updatedAt: '2026-12-18T01:01:00.000Z',
     });

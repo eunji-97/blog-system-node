@@ -1,4 +1,5 @@
 import { type Post } from '../domain/Post.js';
+import { type PostVisibility } from '../domain/PostVisibility.js';
 
 export interface PostDetailResult {
   readonly id: number;
@@ -6,6 +7,7 @@ export interface PostDetailResult {
   readonly authorNickname: string;
   readonly title: string;
   readonly content: string;
+  readonly visibility: PostVisibility;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -15,6 +17,7 @@ export interface PostSummaryResult {
   readonly authorId: number;
   readonly authorNickname: string;
   readonly title: string;
+  readonly visibility: PostVisibility;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -41,6 +44,7 @@ export function toPostDetailResult(post: Post, authorNickname: string): PostDeta
     authorNickname,
     title: post.title.value,
     content: post.content.value,
+    visibility: post.visibility,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
   };
@@ -52,6 +56,7 @@ export function toPostSummaryResult(post: Post, authorNickname: string): PostSum
     authorId: post.authorId,
     authorNickname,
     title: post.title.value,
+    visibility: post.visibility,
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
   };

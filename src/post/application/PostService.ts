@@ -12,6 +12,7 @@ import { PostDomainException } from '../domain/PostDomainException.js';
 import { PostErrorCode } from '../domain/PostErrorCode.js';
 import { type PostRepository } from '../domain/PostRepository.js';
 import { PostTitle } from '../domain/PostTitle.js';
+import { parsePostVisibility, type PostVisibility } from '../domain/PostVisibility.js';
 import {
   NoopPostDeletedEventPublisher,
   type PostDeletedEventPublisher,
@@ -71,18 +72,29 @@ export class PostService {
     authorId: number,
     rawTitle: string,
     rawContent: string,
+    visibility?: PostVisibility,
   ): Promise<PostDetailResult> {
     const title = PostTitle.create(rawTitle);
     const content = PostContent.create(rawContent);
-    const newPost = Post.create(authorId, title, content, this.clock());
+    const newPost = Post.create(authorId, title, content, this.clock(), visibility);
     const authorNickname = await this.requireActiveAuthorNickname(authorId);
     const saved = await this.postRepository.save(newPost);
     return toPostDetailResult(saved, authorNickname);
   }
 
-  public async findById(postId: number): Promise<PostDetailResult> {
+  public async findById(postId: number, viewerMemberId?: number): Promise<PostDetailResult> {
     validatePostId(postId);
     const post = await this.requirePost(postId);
+    if (post.isPrivate()) {
+      if (!post.isVisibleTo(viewerMemberId)) {
+        throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
+      }
+      const activeAuthor = await this.memberRepository.findActiveById(post.authorId);
+      if (activeAuthor === null) {
+        throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
+      }
+      return toPostDetailResult(post, activeAuthor.displayNickname());
+    }
     const authorNickname = await this.resolveAuthorNickname(post.authorId);
     return toPostDetailResult(post, authorNickname);
   }
@@ -92,7 +104,7 @@ export class PostService {
     size: number = PostService.DEFAULT_SIZE,
   ): Promise<PostPageResult> {
     validatePagination(page, size);
-    const repositoryPage = await this.postRepository.findPage({ page, size });
+    const repositoryPage = await this.postRepository.findPublicPage({ page, size });
     const totalPages = Math.ceil(repositoryPage.totalElements / size);
     if (repositoryPage.items.length === 0) {
       return {
@@ -127,22 +139,51 @@ export class PostService {
     };
   }
 
+  public async findMyPage(
+    authorId: number,
+    page: number = PostService.DEFAULT_PAGE,
+    size: number = PostService.DEFAULT_SIZE,
+    visibility?: PostVisibility,
+  ): Promise<PostPageResult> {
+    validatePagination(page, size);
+    const validatedVisibility =
+      visibility === undefined ? undefined : parsePostVisibility(visibility);
+    const authorNickname = await this.requireActiveAuthorNickname(authorId);
+    const repositoryPage = await this.postRepository.findPageByAuthorId(authorId, {
+      page,
+      size,
+      visibility: validatedVisibility,
+    });
+    const totalPages = Math.ceil(repositoryPage.totalElements / size);
+    const items = repositoryPage.items.map((post) => toPostSummaryResult(post, authorNickname));
+    return {
+      items,
+      page,
+      size,
+      totalElements: repositoryPage.totalElements,
+      totalPages,
+    };
+  }
+
   public async update(
     actorMemberId: number,
     postId: number,
     rawTitle: string,
     rawContent: string,
+    visibility?: PostVisibility,
   ): Promise<PostDetailResult> {
     validatePostId(postId);
     const newTitle = PostTitle.create(rawTitle);
     const newContent = PostContent.create(rawContent);
+    const validatedVisibility =
+      visibility === undefined ? undefined : parsePostVisibility(visibility);
     const authorNickname = await this.requireActiveAuthorNickname(actorMemberId);
     const post = await this.requirePost(postId);
     if (!post.isOwnedBy(actorMemberId)) {
       throw new PostDomainException(PostErrorCode.POST_FORBIDDEN);
     }
 
-    post.update(newTitle, newContent, this.clock());
+    post.update(newTitle, newContent, this.clock(), validatedVisibility);
     const updated = await this.postRepository.save(post);
     return toPostDetailResult(updated, authorNickname);
   }

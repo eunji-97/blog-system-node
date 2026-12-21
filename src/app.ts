@@ -2,7 +2,10 @@ import express, { type Express, type Request, type Response } from 'express';
 import { type AuthService } from './auth/application/AuthService.js';
 import { type TokenProvider } from './auth/domain/TokenProvider.js';
 import { AuthController } from './auth/web/AuthController.js';
-import { createAuthenticateJwtMiddleware } from './auth/web/authenticateJwt.js';
+import {
+  createAuthenticateJwtMiddleware,
+  createOptionalAuthenticateJwtMiddleware,
+} from './auth/web/authenticateJwt.js';
 import { createAuthRouter } from './auth/web/authRouter.js';
 import { type CommentService } from './comment/application/CommentService.js';
 import { CommentController } from './comment/web/CommentController.js';
@@ -38,6 +41,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
     options.tokenProvider !== undefined
       ? createAuthenticateJwtMiddleware(options.tokenProvider)
       : undefined;
+  const optionalAuthenticateJwt =
+    options.tokenProvider !== undefined
+      ? createOptionalAuthenticateJwtMiddleware(options.tokenProvider)
+      : undefined;
 
   if (options.memberService !== undefined) {
     const memberController = new MemberController(options.memberService);
@@ -51,12 +58,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   if (options.postService !== undefined) {
     const postController = new PostController(options.postService);
-    app.use('/api/v1/posts', createPostRouter(postController, authenticateJwt));
+    app.use(
+      '/api/v1/posts',
+      createPostRouter(postController, authenticateJwt, optionalAuthenticateJwt),
+    );
   }
 
   if (options.commentService !== undefined) {
     const commentController = new CommentController(options.commentService);
-    app.use('/api/v1', createCommentRouter(commentController, authenticateJwt));
+    app.use(
+      '/api/v1',
+      createCommentRouter(commentController, authenticateJwt, optionalAuthenticateJwt),
+    );
   }
 
   app.use(createErrorHandler(options.logger));

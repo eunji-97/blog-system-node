@@ -9,12 +9,13 @@ import {
   PostErrorCode,
 } from '../../../src/post/domain/PostErrorCode.js';
 import { PostTitle } from '../../../src/post/domain/PostTitle.js';
+import { PostVisibility } from '../../../src/post/domain/PostVisibility.js';
 
 describe('Post', () => {
   const createdAt = new Date('2026-12-17T01:00:00.000Z');
   const updatedAt = new Date('2026-12-17T02:00:00.000Z');
 
-  it('신규 게시글을 생성하면 id가 null이고 생성·수정 시각이 동일하며 입력 Date 변경에 영향받지 않는다 (R29)', () => {
+  it('신규 게시글을 생성하면 id가 null이고 기본 공개 범위는 PUBLIC이며 입력 Date 변경에 영향받지 않는다 (R29, R47)', () => {
     const inputDate = new Date(createdAt.getTime());
     const post = Post.create(
       7,
@@ -28,12 +29,43 @@ describe('Post', () => {
     expect(post.authorId).toBe(7);
     expect(post.title.value).toBe('새 제목');
     expect(post.content.value).toBe('새 본문');
+    expect(post.visibility).toBe(PostVisibility.PUBLIC);
+    expect(post.isPublic()).toBe(true);
+    expect(post.isPrivate()).toBe(false);
     expect(post.createdAt.toISOString()).toBe('2026-12-17T01:00:00.000Z');
     expect(post.updatedAt.toISOString()).toBe('2026-12-17T01:00:00.000Z');
   });
 
+  it('비공개(PRIVATE) 신규 게시글을 생성하고 열람 권한(isVisibleTo)을 검증한다 (R46, R50)', () => {
+    const privatePost = Post.create(
+      7,
+      PostTitle.create('비공개 제목'),
+      PostContent.create('비공개 본문'),
+      createdAt,
+      PostVisibility.PRIVATE,
+    );
+
+    expect(privatePost.visibility).toBe(PostVisibility.PRIVATE);
+    expect(privatePost.isPublic()).toBe(false);
+    expect(privatePost.isPrivate()).toBe(true);
+    expect(privatePost.isVisibleTo(7)).toBe(true);
+    expect(privatePost.isVisibleTo(8)).toBe(false);
+    expect(privatePost.isVisibleTo(undefined)).toBe(false);
+
+    const publicPost = Post.create(
+      7,
+      PostTitle.create('공개 제목'),
+      PostContent.create('공개 본문'),
+      createdAt,
+      PostVisibility.PUBLIC,
+    );
+    expect(publicPost.isVisibleTo(undefined)).toBe(true);
+    expect(publicPost.isVisibleTo(8)).toBe(true);
+    expect(publicPost.isVisibleTo(7)).toBe(true);
+  });
+
   it('영속화된 게시글을 복원하고 toString·toJSON으로 직렬화한다', () => {
-    const post = Post.reconstitute(
+    const defaultRestored = Post.reconstitute(
       12,
       7,
       PostTitle.create('복원 제목'),
@@ -42,21 +74,35 @@ describe('Post', () => {
       updatedAt,
     );
 
-    expect(post.id).toBe(12);
-    expect(post.authorId).toBe(7);
-    expect(post.createdAt.toISOString()).toBe('2026-12-17T01:00:00.000Z');
-    expect(post.updatedAt.toISOString()).toBe('2026-12-17T02:00:00.000Z');
-    expect(post.toString()).toBe(
-      'Post(id=12, authorId=7, title=복원 제목, createdAt=2026-12-17T01:00:00.000Z, updatedAt=2026-12-17T02:00:00.000Z)',
+    expect(defaultRestored.id).toBe(12);
+    expect(defaultRestored.authorId).toBe(7);
+    expect(defaultRestored.visibility).toBe(PostVisibility.PUBLIC);
+    expect(defaultRestored.createdAt.toISOString()).toBe('2026-12-17T01:00:00.000Z');
+    expect(defaultRestored.updatedAt.toISOString()).toBe('2026-12-17T02:00:00.000Z');
+    expect(defaultRestored.toString()).toBe(
+      'Post(id=12, authorId=7, title=복원 제목, visibility=PUBLIC, createdAt=2026-12-17T01:00:00.000Z, updatedAt=2026-12-17T02:00:00.000Z)',
     );
-    expect(post.toJSON()).toEqual({
+    expect(defaultRestored.toJSON()).toEqual({
       id: 12,
       authorId: 7,
       title: '복원 제목',
       content: '복원 본문',
+      visibility: 'PUBLIC',
       createdAt: '2026-12-17T01:00:00.000Z',
       updatedAt: '2026-12-17T02:00:00.000Z',
     });
+
+    const privateRestored = Post.reconstitute(
+      13,
+      7,
+      PostTitle.create('비공개 복원'),
+      PostContent.create('비공개 본문'),
+      createdAt,
+      updatedAt,
+      PostVisibility.PRIVATE,
+    );
+    expect(privateRestored.visibility).toBe(PostVisibility.PRIVATE);
+    expect(privateRestored.isPrivate()).toBe(true);
   });
 
   it('작성자 본인 여부(isOwnedBy)를 정확히 판별한다 (R30)', () => {
@@ -73,7 +119,7 @@ describe('Post', () => {
     expect(post.isOwnedBy(11)).toBe(false);
   });
 
-  it('update는 제목·본문·수정 시각을 갱신하며 생성 시각과 동일한 수정 시각도 허용한다 (R32)', () => {
+  it('update는 공개 범위 생략 시 기존 값을 유지하고 전달 시 갱신한다 (R32, R47)', () => {
     const post = Post.reconstitute(
       1,
       10,
@@ -81,6 +127,7 @@ describe('Post', () => {
       PostContent.create('이전 본문'),
       createdAt,
       createdAt,
+      PostVisibility.PRIVATE,
     );
 
     const nextDate = new Date(updatedAt.getTime());
@@ -89,14 +136,73 @@ describe('Post', () => {
 
     expect(post.title.value).toBe('수정 제목');
     expect(post.content.value).toBe('수정 본문');
+    expect(post.visibility).toBe(PostVisibility.PRIVATE);
     expect(post.createdAt.toISOString()).toBe('2026-12-17T01:00:00.000Z');
     expect(post.updatedAt.toISOString()).toBe('2026-12-17T02:00:00.000Z');
 
     post.update(
-      PostTitle.create('같은 시각 제목'),
-      PostContent.create('같은 시각 본문'),
+      PostTitle.create('공개 전환 제목'),
+      PostContent.create('공개 전환 본문'),
       createdAt,
+      PostVisibility.PUBLIC,
     );
+    expect(post.visibility).toBe(PostVisibility.PUBLIC);
+    expect(post.updatedAt.toISOString()).toBe('2026-12-17T01:00:00.000Z');
+  });
+
+  it('허용되지 않은 공개 범위로 생성·복원·수정하면 INVALID_POST_VISIBILITY로 거절하고 상태를 유지한다 (R46)', () => {
+    const invalidVisibility = 'SECRET' as unknown as PostVisibility;
+
+    expect(() =>
+      Post.create(
+        1,
+        PostTitle.create('제목'),
+        PostContent.create('본문'),
+        createdAt,
+        invalidVisibility,
+      ),
+    ).toThrow(PostDomainException);
+
+    try {
+      Post.reconstitute(
+        1,
+        1,
+        PostTitle.create('제목'),
+        PostContent.create('본문'),
+        createdAt,
+        createdAt,
+        invalidVisibility,
+      );
+      expect.unreachable('예외가 발생해야 합니다.');
+    } catch (error) {
+      expect(error).toBeInstanceOf(PostDomainException);
+      expect((error as PostDomainException).errorCode).toBe(PostErrorCode.INVALID_POST_VISIBILITY);
+    }
+
+    const post = Post.reconstitute(
+      1,
+      1,
+      PostTitle.create('기존 제목'),
+      PostContent.create('기존 본문'),
+      createdAt,
+      createdAt,
+      PostVisibility.PUBLIC,
+    );
+    try {
+      post.update(
+        PostTitle.create('변경 시도'),
+        PostContent.create('변경 본문'),
+        updatedAt,
+        invalidVisibility,
+      );
+      expect.unreachable('예외가 발생해야 합니다.');
+    } catch (error) {
+      expect(error).toBeInstanceOf(PostDomainException);
+      expect((error as PostDomainException).errorCode).toBe(PostErrorCode.INVALID_POST_VISIBILITY);
+    }
+    expect(post.title.value).toBe('기존 제목');
+    expect(post.content.value).toBe('기존 본문');
+    expect(post.visibility).toBe(PostVisibility.PUBLIC);
     expect(post.updatedAt.toISOString()).toBe('2026-12-17T01:00:00.000Z');
   });
 
@@ -211,6 +317,9 @@ describe('Post', () => {
     expect(POST_ERROR_CATEGORIES[PostErrorCode.INVALID_POST_CONTENT]).toBe(
       ErrorCategory.INVALID_INPUT,
     );
+    expect(POST_ERROR_CATEGORIES[PostErrorCode.INVALID_POST_VISIBILITY]).toBe(
+      ErrorCategory.INVALID_INPUT,
+    );
     expect(POST_ERROR_CATEGORIES[PostErrorCode.INVALID_AUTHOR_ID]).toBe(
       ErrorCategory.INVALID_INPUT,
     );
@@ -222,6 +331,9 @@ describe('Post', () => {
 
     expect(POST_ERROR_DEFAULT_MESSAGES[PostErrorCode.INVALID_POST_ID]).toBe(
       '게시글 식별자는 1 이상의 정수이어야 합니다.',
+    );
+    expect(POST_ERROR_DEFAULT_MESSAGES[PostErrorCode.INVALID_POST_VISIBILITY]).toBe(
+      '게시글 공개 범위는 PUBLIC 또는 PRIVATE이어야 합니다.',
     );
     expect(POST_ERROR_DEFAULT_MESSAGES[PostErrorCode.INVALID_AUTHOR_ID]).toBe(
       '작성자 식별자는 1 이상의 정수이어야 합니다.',

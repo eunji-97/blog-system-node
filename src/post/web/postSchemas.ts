@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PostService } from '../application/PostService.js';
 import { PostContent } from '../domain/PostContent.js';
 import { PostTitle } from '../domain/PostTitle.js';
+import { PostVisibility } from '../domain/PostVisibility.js';
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
 
@@ -24,6 +25,10 @@ const postContentSchema = z
       error: '게시글 본문은 비어 있을 수 없으며 1자 이상 10,000자 이하이어야 합니다.',
     },
   );
+
+const postVisibilitySchema = z.enum([PostVisibility.PUBLIC, PostVisibility.PRIVATE], {
+  error: '게시글 공개 범위는 PUBLIC 또는 PRIVATE이어야 합니다.',
+});
 
 export const postIdParamSchema = z.object({
   postId: z
@@ -66,9 +71,16 @@ export const listPostsQuerySchema = z.object({
 
 export type ListPostsQuery = z.infer<typeof listPostsQuerySchema>;
 
+export const listMyPostsQuerySchema = listPostsQuerySchema.extend({
+  visibility: postVisibilitySchema.optional(),
+});
+
+export type ListMyPostsQuery = z.infer<typeof listMyPostsQuerySchema>;
+
 export const createPostRequestSchema = z.object({
   title: postTitleSchema,
   content: postContentSchema,
+  visibility: postVisibilitySchema.optional(),
 });
 
 export type CreatePostRequest = z.infer<typeof createPostRequestSchema>;
@@ -76,6 +88,7 @@ export type CreatePostRequest = z.infer<typeof createPostRequestSchema>;
 export const updatePostRequestSchema = z.object({
   title: postTitleSchema,
   content: postContentSchema,
+  visibility: postVisibilitySchema.optional(),
 });
 
 export type UpdatePostRequest = z.infer<typeof updatePostRequestSchema>;

@@ -19,6 +19,7 @@ import { Post } from '../../../src/post/domain/Post.js';
 import { PostContent } from '../../../src/post/domain/PostContent.js';
 import { PostErrorCode } from '../../../src/post/domain/PostErrorCode.js';
 import { PostTitle } from '../../../src/post/domain/PostTitle.js';
+import { PostVisibility } from '../../../src/post/domain/PostVisibility.js';
 import { InMemoryPostRepository } from '../../../src/post/infrastructure/InMemoryPostRepository.js';
 
 describe('PostService', () => {
@@ -61,8 +62,27 @@ describe('PostService', () => {
         authorNickname: '작성자하나',
         title: '새 게시글 제목',
         content: '첫 줄\n둘째 줄',
+        visibility: PostVisibility.PUBLIC,
         createdAt: new Date(baseTimeMs),
         updatedAt: new Date(baseTimeMs),
+      });
+    });
+
+    it('visibility를 PRIVATE로 지정하면 비공개 게시글을 생성하고 잘못된 값은 INVALID_POST_VISIBILITY로 거절한다 (R46, R47, AC90, AC91)', async () => {
+      const authorId = await saveMember('privateauthor@example.com', '비공개작성자');
+
+      const created = await postService.create(
+        authorId,
+        '비공개 제목',
+        '비공개 본문',
+        PostVisibility.PRIVATE,
+      );
+      expect(created.visibility).toBe(PostVisibility.PRIVATE);
+
+      await expect(
+        postService.create(authorId, '제목', '본문', 'SECRET' as unknown as PostVisibility),
+      ).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_VISIBILITY,
       });
     });
 
@@ -127,6 +147,40 @@ describe('PostService', () => {
         errorCode: PostErrorCode.INVALID_POST_ID,
       });
     });
+
+    it('PRIVATE 게시글은 활성 작성자 본인만 조회할 수 있고 비회원·타인·탈퇴 작성자는 POST_NOT_FOUND로 은닉한다 (R50, AC98–AC100)', async () => {
+      const ownerId = await saveMember('privateowner@example.com', '비공개주인');
+      const otherId = await saveMember('privateother@example.com', '타인열람자');
+      const privatePost = await postService.create(
+        ownerId,
+        '비밀 제목',
+        '비밀 본문',
+        PostVisibility.PRIVATE,
+      );
+
+      const ownerView = await postService.findById(privatePost.id, ownerId);
+      expect(ownerView.id).toBe(privatePost.id);
+      expect(ownerView.authorNickname).toBe('비공개주인');
+      expect(ownerView.visibility).toBe(PostVisibility.PRIVATE);
+
+      await expect(postService.findById(privatePost.id)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+      await expect(postService.findById(privatePost.id, otherId)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+
+      const owner = await memberRepository.findById(ownerId);
+      if (owner === null) {
+        throw new Error('owner must exist');
+      }
+      owner.withdraw(new Date(baseTimeMs + 5_000));
+      await memberRepository.save(owner);
+
+      await expect(postService.findById(privatePost.id, ownerId)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+    });
   });
 
   describe('findPage (게시글 목록 페이징 조회)', () => {
@@ -148,6 +202,8 @@ describe('PostService', () => {
 
       await postService.create(authorA, '글1', '본문1');
       nowMs = baseTimeMs + 1000;
+      await postService.create(authorA, '비공개글', '비밀본문', PostVisibility.PRIVATE);
+      nowMs = baseTimeMs + 1500;
       await postService.create(authorA, '글2', '본문2');
       nowMs = baseTimeMs + 2000;
       await postService.create(authorB, '글3', '본문3');
@@ -158,10 +214,14 @@ describe('PostService', () => {
       expect(page1.totalElements).toBe(3);
       expect(page1.totalPages).toBe(2);
       expect(
-        page1.items.map((item) => ({ id: item.id, authorNickname: item.authorNickname })),
+        page1.items.map((item) => ({
+          id: item.id,
+          authorNickname: item.authorNickname,
+          visibility: item.visibility,
+        })),
       ).toEqual([
-        { id: 3, authorNickname: '작성자비' },
-        { id: 2, authorNickname: '작성자에이' },
+        { id: 4, authorNickname: '작성자비', visibility: PostVisibility.PUBLIC },
+        { id: 3, authorNickname: '작성자에이', visibility: PostVisibility.PUBLIC },
       ]);
       expect('content' in (page1.items[0] ?? {})).toBe(false);
 
@@ -240,6 +300,90 @@ describe('PostService', () => {
     );
   });
 
+  describe('findMyPage (내 게시글 목록 페이징 조회)', () => {
+    it('활성 회원의 본인 게시글을 전체 또는 visibility 필터로 최신순 페이징 조회한다 (R49, AC94, AC95)', async () => {
+      const authorA = await saveMember('mya@example.com', '내글회원1');
+      const authorB = await saveMember('myb@example.com', '타인회원2');
+
+      const emptyMine = await postService.findMyPage(authorA);
+      expect(emptyMine).toEqual({
+        items: [],
+        page: 1,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+
+      await postService.create(authorA, 'A 공개1', '본문', PostVisibility.PUBLIC);
+      nowMs = baseTimeMs + 1000;
+      await postService.create(authorA, 'A 비공개1', '비밀1', PostVisibility.PRIVATE);
+      nowMs = baseTimeMs + 2000;
+      await postService.create(authorB, 'B 공개1', '타인본문', PostVisibility.PUBLIC);
+      nowMs = baseTimeMs + 3000;
+      await postService.create(authorA, 'A 비공개2', '비밀2', PostVisibility.PRIVATE);
+
+      const allMinePage1 = await postService.findMyPage(authorA, 1, 2);
+      expect(allMinePage1.page).toBe(1);
+      expect(allMinePage1.size).toBe(2);
+      expect(allMinePage1.totalElements).toBe(3);
+      expect(allMinePage1.totalPages).toBe(2);
+      expect(
+        allMinePage1.items.map((item) => ({
+          id: item.id,
+          authorNickname: item.authorNickname,
+          visibility: item.visibility,
+        })),
+      ).toEqual([
+        { id: 4, authorNickname: '내글회원1', visibility: PostVisibility.PRIVATE },
+        { id: 2, authorNickname: '내글회원1', visibility: PostVisibility.PRIVATE },
+      ]);
+      expect('content' in (allMinePage1.items[0] ?? {})).toBe(false);
+
+      const defaultMine = await postService.findMyPage(authorA);
+      expect(defaultMine.items).toHaveLength(3);
+      expect(defaultMine.page).toBe(1);
+      expect(defaultMine.size).toBe(10);
+
+      const publicMine = await postService.findMyPage(authorA, 1, 10, PostVisibility.PUBLIC);
+      expect(publicMine.totalElements).toBe(1);
+      expect(publicMine.items.map((item) => item.id)).toEqual([1]);
+
+      const privateMine = await postService.findMyPage(authorA, 1, 10, PostVisibility.PRIVATE);
+      expect(privateMine.totalElements).toBe(2);
+      expect(privateMine.items.map((item) => item.id)).toEqual([4, 2]);
+    });
+
+    it('잘못된 페이징·visibility·미존재 및 탈퇴 회원의 findMyPage 요청을 거절한다 (AC96, AC97)', async () => {
+      const authorId = await saveMember('myerr@example.com', '내글오류회원');
+
+      await expect(postService.findMyPage(authorId, 0, 10)).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_PAGINATION,
+      });
+      await expect(postService.findMyPage(authorId, 1, 51)).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_PAGINATION,
+      });
+      await expect(
+        postService.findMyPage(authorId, 1, 10, 'SECRET' as unknown as PostVisibility),
+      ).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_VISIBILITY,
+      });
+      await expect(postService.findMyPage(999, 1, 10)).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+
+      const member = await memberRepository.findById(authorId);
+      if (member === null) {
+        throw new Error('member must exist');
+      }
+      member.withdraw(new Date(baseTimeMs + 5_000));
+      await memberRepository.save(member);
+
+      await expect(postService.findMyPage(authorId, 1, 10)).rejects.toMatchObject({
+        errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+    });
+  });
+
   describe('update (게시글 수정)', () => {
     it('작성자 본인이 수정하면 제목·본문·updatedAt을 갱신하고 상세 결과를 반환한다 (R30, R32, AC56)', async () => {
       const authorId = await saveMember('editor@example.com', '수정회원');
@@ -259,9 +403,30 @@ describe('PostService', () => {
         authorNickname: '수정회원',
         title: '변경된 제목',
         content: '변경된 본문',
+        visibility: PostVisibility.PUBLIC,
         createdAt: new Date(baseTimeMs),
         updatedAt: new Date(baseTimeMs + 60_000),
       });
+
+      nowMs = baseTimeMs + 120_000;
+      const turnedPrivate = await postService.update(
+        authorId,
+        created.id,
+        '비공개 전환 제목',
+        '비공개 전환 본문',
+        PostVisibility.PRIVATE,
+      );
+      expect(turnedPrivate.visibility).toBe(PostVisibility.PRIVATE);
+      expect(turnedPrivate.updatedAt).toEqual(new Date(baseTimeMs + 120_000));
+
+      nowMs = baseTimeMs + 180_000;
+      const preservedPrivate = await postService.update(
+        authorId,
+        created.id,
+        '유지 수정 제목',
+        '유지 수정 본문',
+      );
+      expect(preservedPrivate.visibility).toBe(PostVisibility.PRIVATE);
     });
 
     it('작성자가 아닌 타인의 수정 요청을 POST_FORBIDDEN으로 거절하고 게시글을 변경하지 않는다 (R30, AC57)', async () => {
@@ -295,6 +460,17 @@ describe('PostService', () => {
       });
       await expect(postService.update(ownerId, created.id, '새 제목', '')).rejects.toMatchObject({
         errorCode: PostErrorCode.INVALID_POST_CONTENT,
+      });
+      await expect(
+        postService.update(
+          ownerId,
+          created.id,
+          '새 제목',
+          '새 본문',
+          'SECRET' as unknown as PostVisibility,
+        ),
+      ).rejects.toMatchObject({
+        errorCode: PostErrorCode.INVALID_POST_VISIBILITY,
       });
     });
   });

@@ -3,6 +3,7 @@ import {
   type PostPageResult,
   type PostSummaryResult,
 } from '../application/PostResult.js';
+import { type PostVisibility } from '../domain/PostVisibility.js';
 
 export interface PostDetailResponse {
   readonly id: number;
@@ -10,6 +11,7 @@ export interface PostDetailResponse {
   readonly authorNickname: string;
   readonly title: string;
   readonly content: string;
+  readonly visibility: PostVisibility;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -19,6 +21,7 @@ export interface PostSummaryResponse {
   readonly authorId: number;
   readonly authorNickname: string;
   readonly title: string;
+  readonly visibility: PostVisibility;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -38,6 +41,7 @@ export function toPostDetailResponse(result: PostDetailResult): PostDetailRespon
     authorNickname: result.authorNickname,
     title: result.title,
     content: result.content,
+    visibility: result.visibility,
     createdAt: result.createdAt.toISOString(),
     updatedAt: result.updatedAt.toISOString(),
   };
@@ -49,6 +53,7 @@ export function toPostSummaryResponse(result: PostSummaryResult): PostSummaryRes
     authorId: result.authorId,
     authorNickname: result.authorNickname,
     title: result.title,
+    visibility: result.visibility,
     createdAt: result.createdAt.toISOString(),
     updatedAt: result.updatedAt.toISOString(),
   };

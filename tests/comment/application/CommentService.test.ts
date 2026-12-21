@@ -15,6 +15,7 @@ import { Post } from '../../../src/post/domain/Post.js';
 import { PostContent } from '../../../src/post/domain/PostContent.js';
 import { PostErrorCode } from '../../../src/post/domain/PostErrorCode.js';
 import { PostTitle } from '../../../src/post/domain/PostTitle.js';
+import { PostVisibility } from '../../../src/post/domain/PostVisibility.js';
 import { InMemoryPostRepository } from '../../../src/post/infrastructure/InMemoryPostRepository.js';
 
 describe('CommentService', () => {
@@ -52,13 +53,18 @@ describe('CommentService', () => {
     return saved.id;
   }
 
-  async function savePost(authorId: number, title: string): Promise<number> {
+  async function savePost(
+    authorId: number,
+    title: string,
+    visibility: PostVisibility = PostVisibility.PUBLIC,
+  ): Promise<number> {
     const saved = await postRepository.save(
       Post.create(
         authorId,
         PostTitle.create(title),
         PostContent.create('게시글 본문'),
         new Date(nowMs),
+        visibility,
       ),
     );
     if (saved.id === null) {
@@ -114,6 +120,22 @@ describe('CommentService', () => {
       });
       await expect(commentService.create(authorId, postId, '   \n ')).rejects.toMatchObject({
         errorCode: CommentErrorCode.INVALID_COMMENT_CONTENT,
+      });
+    });
+
+    it('PRIVATE 게시글에는 작성자 본인만 댓글을 작성할 수 있고 타인은 POST_NOT_FOUND로 은닉한다 (R50, AC101, AC102)', async () => {
+      const ownerId = await saveMember('privowner@example.com', '비공개주인');
+      const otherId = await saveMember('privother@example.com', '타인댓글러');
+      const privatePostId = await savePost(ownerId, '비공개 글', PostVisibility.PRIVATE);
+
+      const ownerComment = await commentService.create(ownerId, privatePostId, '본인 메모 댓글');
+      expect(ownerComment.postId).toBe(privatePostId);
+      expect(ownerComment.authorNickname).toBe('비공개주인');
+
+      await expect(
+        commentService.create(otherId, privatePostId, '타인 댓글 시도'),
+      ).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
       });
     });
   });
@@ -210,6 +232,39 @@ describe('CommentService', () => {
       });
       await expect(commentService.delete(leavingId, commentByLeaving.id)).rejects.toMatchObject({
         errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
+      });
+    });
+
+    it('PRIVATE 게시글의 댓글 목록은 활성 작성자 본인만 조회할 수 있고 비회원·타인·탈퇴 작성자는 POST_NOT_FOUND로 은닉한다 (R50, AC100–AC102)', async () => {
+      const ownerId = await saveMember('privlistowner@example.com', '비공개목록주인');
+      const otherId = await saveMember('privlistother@example.com', '비공개목록타인');
+      const privatePostId = await savePost(ownerId, '비공개 게시글', PostVisibility.PRIVATE);
+      await commentService.create(ownerId, privatePostId, '비공개 본인 댓글');
+
+      const ownerPage = await commentService.findPageByPostId(privatePostId, 1, 10, ownerId);
+      expect(ownerPage.totalElements).toBe(1);
+      expect(ownerPage.items[0]?.content).toBe('비공개 본인 댓글');
+
+      await expect(commentService.findPageByPostId(privatePostId)).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+      await expect(
+        commentService.findPageByPostId(privatePostId, 1, 10, otherId),
+      ).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
+      });
+
+      const owner = await memberRepository.findById(ownerId);
+      if (owner === null) {
+        throw new Error('owner must exist');
+      }
+      owner.withdraw(new Date(baseTimeMs + 5_000));
+      await memberRepository.save(owner);
+
+      await expect(
+        commentService.findPageByPostId(privatePostId, 1, 10, ownerId),
+      ).rejects.toMatchObject({
+        errorCode: PostErrorCode.POST_NOT_FOUND,
       });
     });
 

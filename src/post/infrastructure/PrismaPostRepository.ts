@@ -3,11 +3,13 @@ import { resolvePrismaClient } from '../../common/infrastructure/PrismaTransacti
 import { Post } from '../domain/Post.js';
 import { PostContent } from '../domain/PostContent.js';
 import {
+  type AuthorPostPageQuery,
   type PostPageQuery,
   type PostRepository,
   type PostRepositoryPage,
 } from '../domain/PostRepository.js';
 import { PostTitle } from '../domain/PostTitle.js';
+import { parsePostVisibility, PostVisibility } from '../domain/PostVisibility.js';
 
 function toDomain(record: PostRecord): Post {
   return Post.reconstitute(
@@ -17,6 +19,7 @@ function toDomain(record: PostRecord): Post {
     PostContent.create(record.content),
     record.createdAt,
     record.updatedAt,
+    parsePostVisibility(record.visibility),
   );
 }
 
@@ -35,6 +38,7 @@ export class PrismaPostRepository implements PostRepository {
           authorId: post.authorId,
           title: post.title.value,
           content: post.content.value,
+          visibility: post.visibility,
           createdAt: post.createdAt,
           updatedAt: post.updatedAt,
         },
@@ -47,6 +51,7 @@ export class PrismaPostRepository implements PostRepository {
       data: {
         title: post.title.value,
         content: post.content.value,
+        visibility: post.visibility,
         updatedAt: post.updatedAt,
       },
     });
@@ -60,14 +65,36 @@ export class PrismaPostRepository implements PostRepository {
     return record === null ? null : toDomain(record);
   }
 
-  public async findPage(query: PostPageQuery): Promise<PostRepositoryPage> {
+  public async findPublicPage(query: PostPageQuery): Promise<PostRepositoryPage> {
     const client = resolvePrismaClient(this.prisma);
+    const where = { visibility: PostVisibility.PUBLIC };
     const records = await client.postRecord.findMany({
+      where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip: (query.page - 1) * query.size,
       take: query.size,
     });
-    const totalElements = await client.postRecord.count();
+    const totalElements = await client.postRecord.count({ where });
+    return {
+      items: records.map(toDomain),
+      totalElements,
+    };
+  }
+
+  public async findPageByAuthorId(
+    authorId: number,
+    query: AuthorPostPageQuery,
+  ): Promise<PostRepositoryPage> {
+    const client = resolvePrismaClient(this.prisma);
+    const where =
+      query.visibility === undefined ? { authorId } : { authorId, visibility: query.visibility };
+    const records = await client.postRecord.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (query.page - 1) * query.size,
+      take: query.size,
+    });
+    const totalElements = await client.postRecord.count({ where });
     return {
       items: records.map(toDomain),
       totalElements,

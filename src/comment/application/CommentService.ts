@@ -2,6 +2,7 @@ import { MemberDomainException } from '../../member/domain/MemberDomainException
 import { MemberErrorCode } from '../../member/domain/MemberErrorCode.js';
 import { type MemberRepository } from '../../member/domain/MemberRepository.js';
 import { WITHDRAWN_MEMBER_NICKNAME } from '../../member/domain/MemberStatus.js';
+import { type Post } from '../../post/domain/Post.js';
 import { PostDomainException } from '../../post/domain/PostDomainException.js';
 import { PostErrorCode } from '../../post/domain/PostErrorCode.js';
 import { type PostRepository } from '../../post/domain/PostRepository.js';
@@ -70,7 +71,10 @@ export class CommentService {
   ): Promise<CommentItemResult> {
     const content = CommentContent.create(rawContent);
     const newComment = Comment.create(postId, authorId, content, this.clock());
-    await this.requirePostExists(postId);
+    const post = await this.requirePost(postId);
+    if (!post.isVisibleTo(authorId)) {
+      throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
+    }
     const authorNickname = await this.requireActiveAuthorNickname(authorId);
     const saved = await this.commentRepository.save(newComment);
     return toCommentItemResult(saved, authorNickname);
@@ -80,10 +84,11 @@ export class CommentService {
     postId: number,
     page: number = CommentService.DEFAULT_PAGE,
     size: number = CommentService.DEFAULT_SIZE,
+    viewerMemberId?: number,
   ): Promise<CommentPageResult> {
     validatePostId(postId);
     validatePagination(page, size);
-    await this.requirePostExists(postId);
+    await this.requireReadablePost(postId, viewerMemberId);
 
     const repositoryPage = await this.commentRepository.findPageByPostId(postId, { page, size });
     const totalPages = Math.ceil(repositoryPage.totalElements / size);
@@ -149,9 +154,24 @@ export class CommentService {
     await this.commentRepository.deleteById(commentId);
   }
 
-  private async requirePostExists(postId: number): Promise<void> {
+  private async requirePost(postId: number): Promise<Post> {
     const post = await this.postRepository.findById(postId);
     if (post === null) {
+      throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
+    }
+    return post;
+  }
+
+  private async requireReadablePost(postId: number, viewerMemberId?: number): Promise<void> {
+    const post = await this.requirePost(postId);
+    if (!post.isPrivate()) {
+      return;
+    }
+    if (!post.isVisibleTo(viewerMemberId)) {
+      throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
+    }
+    const activeAuthor = await this.memberRepository.findActiveById(post.authorId);
+    if (activeAuthor === null) {
       throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
     }
   }

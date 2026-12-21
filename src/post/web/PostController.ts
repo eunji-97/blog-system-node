@@ -6,6 +6,7 @@ import { type PostService } from '../application/PostService.js';
 import { toPostDetailResponse, toPostPageResponse } from './PostResponse.js';
 import {
   createPostRequestSchema,
+  listMyPostsQuerySchema,
   listPostsQuerySchema,
   postIdParamSchema,
   updatePostRequestSchema,
@@ -29,7 +30,12 @@ export class PostController {
   public create = async (req: Request, res: Response): Promise<void> => {
     const memberId = requireAuthenticatedMemberId(req);
     const body = createPostRequestSchema.parse(req.body);
-    const result = await this.postService.create(memberId, body.title, body.content);
+    const result = await this.postService.create(
+      memberId,
+      body.title,
+      body.content,
+      body.visibility,
+    );
     res.status(201).json(toPostDetailResponse(result));
   };
 
@@ -39,9 +45,22 @@ export class PostController {
     res.status(200).json(toPostPageResponse(result));
   };
 
+  public listMine = async (req: Request, res: Response): Promise<void> => {
+    const memberId = requireAuthenticatedMemberId(req);
+    const query = listMyPostsQuerySchema.parse(req.query);
+    const result = await this.postService.findMyPage(
+      memberId,
+      query.page,
+      query.size,
+      query.visibility,
+    );
+    res.status(200).json(toPostPageResponse(result));
+  };
+
   public getById = async (req: Request, res: Response): Promise<void> => {
     const params = postIdParamSchema.parse(req.params);
-    const result = await this.postService.findById(params.postId);
+    const viewerMemberId = (req as AuthenticatedRequest).authenticatedMemberId;
+    const result = await this.postService.findById(params.postId, viewerMemberId);
     res.status(200).json(toPostDetailResponse(result));
   };
 
@@ -49,7 +68,13 @@ export class PostController {
     const memberId = requireAuthenticatedMemberId(req);
     const params = postIdParamSchema.parse(req.params);
     const body = updatePostRequestSchema.parse(req.body);
-    const result = await this.postService.update(memberId, params.postId, body.title, body.content);
+    const result = await this.postService.update(
+      memberId,
+      params.postId,
+      body.title,
+      body.content,
+      body.visibility,
+    );
     res.status(200).json(toPostDetailResponse(result));
   };
 

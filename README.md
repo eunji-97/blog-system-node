@@ -84,6 +84,15 @@
 - [x] Phase 4: `DELETE /api/v1/members/me` 웹 API 계층, 조합 루트(`src/server.ts`) 연결 및 API 통합 테스트 검증
 - [x] Phase 5: 회원 탈퇴 전체 무세션 E2E 검증(`MemberWithdrawalFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
 
+### 7차 확장: 게시글 공개 범위 · 내 게시글 목록 (`AC89`–`AC104`)
+
+- [x] Phase 0: 게시글 공개 범위 도메인(`R46`–`R51`), API 명세(`AC89`–`AC104`), ADR(`0012`), 구현 계획서 작성
+- [x] Phase 1: `PostErrorCode.INVALID_POST_VISIBILITY`, `PostVisibility`(`PUBLIC`/`PRIVATE`), `Post` 엔티티 확장(`visibility`, `isPublic`, `isPrivate`, `isVisibleTo`) 및 변이 테스트 100% 검증
+- [x] Phase 2: `PostRepository` 포트 확장(`findPublicPage`, `findPageByAuthorId`), Prisma `posts.visibility` 정방향 마이그레이션(`20261221013936_add_post_visibility`) 및 MySQL 복합 인덱스·필터 페이징 통합 검증
+- [x] Phase 3: `PostResult`·`PostService`(`create`/`update` 선택 `visibility`, `findMyPage`, `findById` `404` 은닉) 및 `CommentService`(비공개 게시글 `404` 은닉·본인 허용) 구현 및 변이 테스트 100% 검증
+- [x] Phase 4: 선택적 JWT 인증 미들웨어(`createOptionalAuthenticateJwtMiddleware`), `GET /api/v1/posts/me`(`/:postId` 선행 등록), 게시글·댓글 웹 계층 확장 및 API 통합 테스트 검증
+- [x] Phase 5: 게시글 공개 범위·내 게시글 목록 전체 무세션 E2E 검증(`PostVisibilityFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
+
 ---
 
 ## 문서 구조 (`docs/`)

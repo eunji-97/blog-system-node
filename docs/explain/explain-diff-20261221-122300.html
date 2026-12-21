@@ -1,0 +1,1560 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      Explain Diff — 7차 확장: 게시글 공개 범위(PUBLIC/PRIVATE) · 선택적 JWT 인증 · 내 게시글 목록
+    </title>
+    <style>
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-2: #263449;
+        --border: #334155;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --green: #4ade80;
+        --green-bg: rgba(34, 197, 94, 0.14);
+        --red: #f87171;
+        --red-bg: rgba(239, 68, 68, 0.15);
+        --amber: #fbbf24;
+        --amber-bg: rgba(245, 158, 11, 0.14);
+        --purple: #c084fc;
+        --purple-bg: rgba(192, 132, 252, 0.14);
+        --radius: 12px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Pretendard', 'Segoe UI', Roboto, 'Noto Sans KR',
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+      }
+
+      header.top-nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgba(15, 23, 42, 0.92);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .nav-inner {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 12px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .brand {
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: var(--accent);
+        letter-spacing: -0.01em;
+      }
+
+      .nav-links {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .nav-links a {
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.88rem;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        transition:
+          background 0.15s,
+          border-color 0.15s;
+      }
+
+      .nav-links a:hover,
+      .nav-links a.active {
+        background: var(--accent-soft);
+        border-color: rgba(56, 189, 248, 0.4);
+        color: #fff;
+      }
+
+      .nav-status {
+        font-size: 0.82rem;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 10px;
+      }
+
+      .progress-wrap {
+        width: 100%;
+        height: 3px;
+        background: var(--surface);
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--purple));
+        transition: width 0.12s ease-out;
+      }
+
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 20px 80px;
+      }
+
+      .hero {
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(192, 132, 252, 0.12));
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px;
+        margin-bottom: 28px;
+      }
+
+      .hero-tag {
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--accent);
+        background: var(--accent-soft);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        padding: 4px 10px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-size: 1.75rem;
+        line-height: 1.3;
+        letter-spacing: -0.02em;
+      }
+
+      .hero p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.98rem;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .stat-card {
+        background: rgba(15, 23, 42, 0.7);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+      }
+
+      .stat-label {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .stat-value {
+        font-size: 1.25rem;
+        font-weight: 700;
+      }
+
+      .stat-value.add {
+        color: var(--green);
+      }
+
+      .stat-value.del {
+        color: var(--red);
+      }
+
+      .stat-value.accent {
+        color: var(--accent);
+      }
+
+      section.doc-section {
+        margin-top: 40px;
+        scroll-margin-top: 84px;
+      }
+
+      .section-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .step-badge {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        border-radius: 8px;
+        padding: 4px 10px;
+        font-size: 0.8rem;
+        font-weight: 700;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 1.38rem;
+      }
+
+      h3 {
+        margin: 20px 0 10px;
+        font-size: 1.08rem;
+        color: #f8fafc;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 18px;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 14px;
+      }
+
+      .policy-item {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px 16px;
+      }
+
+      .policy-item strong {
+        display: block;
+        color: var(--accent);
+        margin-bottom: 6px;
+        font-size: 0.94rem;
+      }
+
+      .policy-item p {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--text);
+      }
+
+      code {
+        font-family: 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+        font-size: 0.86em;
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid var(--border);
+        padding: 1px 6px;
+        border-radius: 6px;
+        color: #bae6fd;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.88rem;
+        margin-top: 10px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        background: rgba(15, 23, 42, 0.5);
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+      }
+
+      .badge-new {
+        background: var(--green-bg);
+        color: var(--green);
+        border: 1px solid rgba(74, 222, 128, 0.35);
+      }
+
+      .badge-mod {
+        background: var(--accent-soft);
+        color: var(--accent);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+      }
+
+      .svg-box {
+        background: #0b1220;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        overflow-x: auto;
+        margin: 14px 0;
+      }
+
+      .svg-box svg {
+        display: block;
+        margin: 0 auto;
+        max-width: 100%;
+        height: auto;
+      }
+
+      .walk-block {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 22px;
+        scroll-margin-top: 88px;
+      }
+
+      .walk-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .walk-title {
+        font-size: 1.08rem;
+        font-weight: 700;
+        color: #fff;
+      }
+
+      .walk-files {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .diff-block {
+        background: #0b1220;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow-x: auto;
+        margin: 12px 0;
+        font-family: 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+        font-size: 0.82rem;
+        line-height: 1.55;
+      }
+
+      .diff-head {
+        background: #162033;
+        color: var(--muted);
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--border);
+        font-weight: 600;
+      }
+
+      .diff-line {
+        display: block;
+        padding: 1px 12px;
+        white-space: pre;
+      }
+
+      .diff-add {
+        background: var(--green-bg);
+        color: #bbf7d0;
+      }
+
+      .diff-del {
+        background: var(--red-bg);
+        color: #fecaca;
+      }
+
+      .diff-ctx {
+        color: #cbd5e1;
+      }
+
+      .callout {
+        border-radius: 10px;
+        padding: 13px 15px;
+        margin-top: 12px;
+        font-size: 0.9rem;
+        border-left: 4px solid;
+      }
+
+      .callout-warn {
+        background: var(--amber-bg);
+        border-color: var(--amber);
+      }
+
+      .callout-sec {
+        background: var(--purple-bg);
+        border-color: var(--purple);
+      }
+
+      .callout-info {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+      }
+
+      .callout strong {
+        display: block;
+        margin-bottom: 4px;
+        color: #fff;
+      }
+
+      /* Quiz & PR Gate */
+      .quiz-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+
+      .quiz-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 0.8rem;
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .quiz-q {
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 0 0 12px;
+        color: #fff;
+      }
+
+      .options {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .opt-label {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 14px;
+        cursor: pointer;
+        font-size: 0.92rem;
+        transition:
+          border-color 0.15s,
+          background 0.15s;
+      }
+
+      .opt-label:hover {
+        border-color: var(--accent);
+      }
+
+      .opt-label input {
+        margin-top: 4px;
+        accent-color: var(--accent);
+      }
+
+      .quiz-actions {
+        margin-top: 12px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      button.btn {
+        background: var(--accent);
+        color: #0f172a;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-weight: 700;
+        font-size: 0.88rem;
+        cursor: pointer;
+        transition: opacity 0.15s;
+      }
+
+      button.btn:hover {
+        opacity: 0.9;
+      }
+
+      button.btn-secondary {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      .feedback {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        display: none;
+      }
+
+      .feedback.correct {
+        display: block;
+        background: var(--green-bg);
+        border: 1px solid rgba(74, 222, 128, 0.4);
+      }
+
+      .feedback.wrong {
+        display: block;
+        background: var(--red-bg);
+        border: 1px solid rgba(248, 113, 113, 0.4);
+      }
+
+      .feedback a {
+        color: var(--accent);
+        font-weight: 600;
+      }
+
+      .gate-banner {
+        border-radius: 14px;
+        padding: 22px;
+        margin-top: 22px;
+        border: 2px solid var(--border);
+        background: var(--surface);
+      }
+
+      .gate-banner.pass {
+        border-color: var(--green);
+        background: rgba(34, 197, 94, 0.12);
+      }
+
+      .gate-banner.hold {
+        border-color: var(--amber);
+        background: rgba(245, 158, 11, 0.12);
+      }
+
+      .gate-title {
+        font-size: 1.25rem;
+        font-weight: 800;
+        margin: 0 0 6px;
+      }
+
+      .gate-banner.pass .gate-title {
+        color: var(--green);
+      }
+
+      .gate-banner.hold .gate-title {
+        color: var(--amber);
+      }
+
+      .review-list {
+        margin: 10px 0 0;
+        padding-left: 20px;
+      }
+
+      .review-list a {
+        color: var(--accent);
+      }
+
+      footer {
+        margin-top: 48px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.84rem;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top-nav">
+      <div class="nav-inner">
+        <div class="brand">Explain Diff · blog-system-node (7차 확장)</div>
+        <nav class="nav-links" aria-label="문서 목차">
+          <a href="#context" data-sec="context">1. 맥락</a>
+          <a href="#intuition" data-sec="intuition">2. 직관</a>
+          <a href="#walkthrough" data-sec="walkthrough">3. 해설</a>
+          <a href="#quiz" data-sec="quiz">4. PR 게이트 퀴즈</a>
+        </nav>
+        <div class="nav-status" id="nav-progress-text">읽기 0% · 퀴즈 0/5</div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero">
+        <span class="hero-tag">7차 확장 · PostVisibility &amp; MyPosts</span>
+        <h1>게시글 공개 범위(PUBLIC/PRIVATE), 선택적 JWT 인증 및 내 게시글 목록</h1>
+        <p>
+          비공개 게시글을 작성·관리하고, 타인과 비회원에게 존재 여부를 <code>404</code>로 은닉하며,
+          본인의 공개·비공개 게시글을 <code>GET /api/v1/posts/me</code>에서 필터 페이징으로 조회하는
+          전체 변경분을 계층별로 해설합니다.
+        </p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">변경 파일 수</div>
+            <div class="stat-value accent">37개 (수정 26 · 신규 11)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">추가 / 삭제 줄 수</div>
+            <div class="stat-value">
+              <span class="add">+2,203</span> / <span class="del">-101</span>
+            </div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">자동화 테스트</div>
+            <div class="stat-value accent">444 + 16 DB 통과</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Stryker 변이 점수</div>
+            <div class="stat-value add">100.00% (701/701)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION 1: CONTEXT -->
+      <section class="doc-section" id="context">
+        <div class="section-header">
+          <span class="step-badge">STEP 1</span>
+          <h2>맥락 (Context)</h2>
+        </div>
+
+        <div class="card">
+          <h3>해결하는 문제와 변경 배경</h3>
+          <p>
+            6차 확장(회원 탈퇴)까지 모든 게시글은 작성 즉시 비회원과 타인에게 전체 공개되었습니다.
+            회원이 본인만 열람하는 비공개 게시글을 작성·보관하고 공개 상태를 전환할 수 없었으며,
+            본인이 작성한 게시글만 모아 필터링하는 전용 목록도 존재하지 않았습니다.
+          </p>
+          <p>
+            이번 7차 확장은 <strong>게시글 공개 범위(<code>PostVisibility</code>)</strong>와
+            <strong>내 게시글 목록(<code>MyPosts</code>)</strong>을 도입하면서 기존 게시글·댓글 API의
+            하위 호환성과 단방향 계층 아키텍처(순환 의존 0건)를 유지합니다.
+          </p>
+
+          <h3>확정된 4대 정책 및 연결 문서</h3>
+          <div class="grid-2">
+            <div class="policy-item">
+              <strong>1. 비공개 게시글 404 은닉 (R50, AC98–AC102)</strong>
+              <p>
+                비회원·타인 회원·탈퇴 작성자의 잔여 토큰이 <code>PRIVATE</code> 게시글의 단건 조회,
+                댓글 목록 조회, 댓글 작성에 접근하면 존재 여부를 드러내지 않도록 모두
+                <code>404 Not Found (POST_NOT_FOUND)</code>로 거절합니다.
+              </p>
+            </div>
+            <div class="policy-item">
+              <strong>2. 작성·수정 선택 입력 하위 호환 (R46–R47, AC89–AC92)</strong>
+              <p>
+                <code>POST /api/v1/posts</code>에서 <code>visibility</code> 생략 시 기본값
+                <code>PUBLIC</code>을 적용합니다. <code>PATCH /api/v1/posts/:postId</code>에서 생략 시
+                기존 <code>visibility</code>를 유지하고 전달 시 갱신합니다.
+              </p>
+            </div>
+            <div class="policy-item">
+              <strong>3. 내 게시글 목록 전용 경로·필터 (R48–R49, AC93–AC97)</strong>
+              <p>
+                <code>GET /api/v1/posts</code>는 항상 <code>PUBLIC</code>만 노출합니다.
+                <code>GET /api/v1/posts/me</code>는 인증된 활성 회원의 게시글을 전체 또는
+                <code>visibility=PUBLIC|PRIVATE</code> 필터로 최신순 페이징 반환합니다.
+              </p>
+            </div>
+            <div class="policy-item">
+              <strong>4. 선택적 JWT 인증 엄격 검증 (R51, AC103)</strong>
+              <p>
+                <code>GET /api/v1/posts/:postId</code>와
+                <code>GET /api/v1/posts/:postId/comments</code>는 <code>Authorization</code> 헤더가
+                없으면 비회원으로 통과하되, 무효·만료 토큰이 전달되면 <code>401 Unauthorized</code>로
+                명시 거절합니다.
+              </p>
+            </div>
+          </div>
+
+          <h3>연관 설계 문서</h3>
+          <ul>
+            <li>도메인 규칙: <code>docs/domain/07-post-visibility.md</code> (<code>R46</code>–<code>R51</code>, <code>INVALID_POST_VISIBILITY</code>)</li>
+            <li>API 명세·인수 조건: <code>docs/spec/07-post-visibility.md</code> (<code>AC89</code>–<code>AC104</code>)</li>
+            <li>아키텍처 의사결정: <code>docs/adr/0012-post-visibility-and-my-posts.md</code></li>
+            <li>단계별 구현 계획: <code>docs/plan/07-post-visibility.md</code> (Phase 0–5 완료)</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>변경 파일 요약 (총 37개 파일: +2,203 / -101)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th>파일 경로</th>
+                <th>상태</th>
+                <th>변경 줄 수</th>
+                <th>핵심 역할</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>도메인</td>
+                <td>
+                  <code>src/post/domain/PostVisibility.ts</code><br />
+                  <code>src/post/domain/PostErrorCode.ts</code><br />
+                  <code>src/post/domain/Post.ts</code><br />
+                  <code>src/post/domain/PostRepository.ts</code>
+                </td>
+                <td><span class="badge badge-new">신규 1</span> <span class="badge badge-mod">수정 3</span></td>
+                <td>+85 / -9</td>
+                <td>공개 범위 열거·검증, <code>Post.isVisibleTo()</code>, 저장소 포트 분리</td>
+              </tr>
+              <tr>
+                <td>DB · 인프라</td>
+                <td>
+                  <code>prisma/schema.prisma</code><br />
+                  <code>prisma/migrations/20261221013936_add_post_visibility/migration.sql</code><br />
+                  <code>src/post/infrastructure/InMemoryPostRepository.ts</code><br />
+                  <code>src/post/infrastructure/PrismaPostRepository.ts</code>
+                </td>
+                <td><span class="badge badge-new">신규 1</span> <span class="badge badge-mod">수정 3</span></td>
+                <td>+107 / -26</td>
+                <td><code>posts.visibility</code> 컬럼·2개 복합 인덱스, <code>findPublicPage</code>·<code>findPageByAuthorId</code></td>
+              </tr>
+              <tr>
+                <td>애플리케이션</td>
+                <td>
+                  <code>src/post/application/PostResult.ts</code><br />
+                  <code>src/post/application/PostService.ts</code><br />
+                  <code>src/comment/application/CommentService.ts</code>
+                </td>
+                <td><span class="badge badge-mod">수정 3</span></td>
+                <td>+80 / -14</td>
+                <td><code>findMyPage</code>, 비공개 <code>404</code> 은닉·탈퇴 작성자 차단, 댓글 연동</td>
+              </tr>
+              <tr>
+                <td>웹 · 인증 · 조립</td>
+                <td>
+                  <code>src/auth/web/authenticateJwt.ts</code><br />
+                  <code>src/post/web/postSchemas.ts</code> · <code>PostResponse.ts</code> · <code>PostController.ts</code> · <code>postRouter.ts</code><br />
+                  <code>src/comment/web/CommentController.ts</code> · <code>commentRouter.ts</code><br />
+                  <code>src/app.ts</code>
+                </td>
+                <td><span class="badge badge-mod">수정 8</span></td>
+                <td>+121 / -21</td>
+                <td>선택적 JWT 미들웨어, <code>GET /me</code> 선행 등록, <code>visibility</code> 스키마·응답</td>
+              </tr>
+              <tr>
+                <td>자동화 테스트</td>
+                <td>
+                  신규 4개 (<code>PostVisibility.test.ts</code>, <code>optionalAuthenticateJwt.test.ts</code>, <code>PostVisibility.api.test.ts</code>, <code>PostVisibilityFlow.e2e.test.ts</code>)<br />
+                  수정 8개 (단위·저장소·MySQL·API·E2E)
+                </td>
+                <td><span class="badge badge-new">신규 4</span> <span class="badge badge-mod">수정 8</span></td>
+                <td>+1,375 / -31</td>
+                <td>단위·MySQL 8.4·API·무세션 E2E 검증, 변이 테스트 100.00% 달성</td>
+              </tr>
+              <tr>
+                <td>문서</td>
+                <td>
+                  <code>docs/domain/07-*</code>, <code>docs/spec/07-*</code>, <code>docs/adr/0012-*</code>, <code>docs/plan/07-*</code>, <code>docs/journal/2026-12-21.md</code>, <code>README.md</code>
+                </td>
+                <td><span class="badge badge-new">신규 5</span> <span class="badge badge-mod">수정 1</span></td>
+                <td>+435 / -0</td>
+                <td>보편 언어·인수 조건·ADR·구현 계획·작업 일지·현황 동기화</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 2: INTUITION -->
+      <section class="doc-section" id="intuition">
+        <div class="section-header">
+          <span class="step-badge">STEP 2</span>
+          <h2>직관 (Intuition)</h2>
+        </div>
+
+        <div class="card">
+          <h3>변경 전(Before) vs 변경 후(After) 제어 흐름</h3>
+          <p>
+            핵심 변화는 <strong>"공개 조회 경로가 인증 상태를 알되, 비회원에게 문을 닫지 않으면서도 만료 토큰은 정확히 알리고, 비공개 리소스는 없는 것처럼 숨기는 것"</strong>입니다.
+          </p>
+
+          <div class="svg-box">
+            <svg viewBox="0 0 980 410" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="변경 전후 요청 흐름 비교 다이어그램">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+                </marker>
+                <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" />
+                </marker>
+                <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80" />
+                </marker>
+              </defs>
+
+              <!-- BEFORE -->
+              <rect x="16" y="16" width="948" height="104" rx="12" fill="#162033" stroke="#334155" />
+              <text x="34" y="42" fill="#94a3b8" font-size="13" font-weight="700">BEFORE (6차 확장까지) — 모든 게시글 전체 공개, 조회 경로 인증 미들웨어 없음</text>
+              <rect x="34" y="58" width="210" height="44" rx="8" fill="#1e293b" stroke="#475569" />
+              <text x="139" y="84" fill="#e2e8f0" font-size="12" text-anchor="middle">GET /posts, /posts/:id, /comments</text>
+              <line x1="244" y1="80" x2="310" y2="80" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+              <rect x="314" y="58" width="240" height="44" rx="8" fill="#1e293b" stroke="#475569" />
+              <text x="434" y="84" fill="#e2e8f0" font-size="12" text-anchor="middle">인증 검사 없음 (익명 직통)</text>
+              <line x1="554" y1="80" x2="620" y2="80" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+              <rect x="624" y="58" width="320" height="44" rx="8" fill="#1e293b" stroke="#475569" />
+              <text x="784" y="84" fill="#e2e8f0" font-size="12" text-anchor="middle">PostRepository.findPage() → 전체 행 무조건 반환</text>
+
+              <!-- AFTER -->
+              <rect x="16" y="138" width="948" height="256" rx="12" fill="#111b2e" stroke="#38bdf8" stroke-opacity="0.55" />
+              <text x="34" y="164" fill="#38bdf8" font-size="13" font-weight="700">AFTER (7차 확장) — 3개 조회 경로의 역할 분리 + 비공개 404 은닉 + 탈퇴 잔여 토큰 차단</text>
+
+              <!-- Row 1: Public feed -->
+              <rect x="34" y="182" width="180" height="46" rx="8" fill="#1e293b" stroke="#4ade80" />
+              <text x="124" y="202" fill="#4ade80" font-size="12" font-weight="700" text-anchor="middle">GET /api/v1/posts</text>
+              <text x="124" y="219" fill="#94a3b8" font-size="11" text-anchor="middle">공개 전체 목록 (인증 불필요)</text>
+              <line x1="214" y1="205" x2="294" y2="205" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow-green)" />
+              <rect x="298" y="182" width="320" height="46" rx="8" fill="#1e293b" stroke="#334155" />
+              <text x="458" y="202" fill="#e2e8f0" font-size="12" text-anchor="middle">PostRepository.findPublicPage()</text>
+              <text x="458" y="219" fill="#94a3b8" font-size="11" text-anchor="middle">WHERE visibility = 'PUBLIC' (복합 인덱스)</text>
+              <line x1="618" y1="205" x2="684" y2="205" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow-green)" />
+              <rect x="688" y="182" width="256" height="46" rx="8" fill="#143326" stroke="#4ade80" />
+              <text x="816" y="210" fill="#bbf7d0" font-size="12" text-anchor="middle">200 OK (PUBLIC만 · 본인 PRIVATE 제외)</text>
+
+              <!-- Row 2: My posts -->
+              <rect x="34" y="246" width="180" height="48" rx="8" fill="#1e293b" stroke="#c084fc" />
+              <text x="124" y="266" fill="#c084fc" font-size="12" font-weight="700" text-anchor="middle">GET /api/v1/posts/me</text>
+              <text x="124" y="283" fill="#94a3b8" font-size="11" text-anchor="middle">/:postId보다 먼저 등록!</text>
+              <line x1="214" y1="270" x2="294" y2="270" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+              <rect x="298" y="246" width="320" height="48" rx="8" fill="#1e293b" stroke="#c084fc" />
+              <text x="458" y="266" fill="#e2e8f0" font-size="12" text-anchor="middle">authenticateJwt (필수 401) → findActiveById (404)</text>
+              <text x="458" y="283" fill="#94a3b8" font-size="11" text-anchor="middle">findPageByAuthorId(authorId, visibility?)</text>
+              <line x1="618" y1="270" x2="684" y2="270" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow-green)" />
+              <rect x="688" y="246" width="256" height="48" rx="8" fill="#251a38" stroke="#c084fc" />
+              <text x="816" y="274" fill="#e9d5ff" font-size="12" text-anchor="middle">200 OK (내 전체 또는 PUBLIC/PRIVATE)</text>
+
+              <!-- Row 3: Optional auth detail & comments -->
+              <rect x="34" y="312" width="180" height="62" rx="8" fill="#1e293b" stroke="#38bdf8" />
+              <text x="124" y="334" fill="#38bdf8" font-size="12" font-weight="700" text-anchor="middle">GET /posts/:postId</text>
+              <text x="124" y="350" fill="#38bdf8" font-size="11" font-weight="700" text-anchor="middle">GET .../comments</text>
+              <text x="124" y="366" fill="#94a3b8" font-size="10.5" text-anchor="middle">선택적 JWT 인증</text>
+              <line x1="214" y1="343" x2="294" y2="343" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow)" />
+              <rect x="298" y="312" width="320" height="62" rx="8" fill="#1e293b" stroke="#fbbf24" />
+              <text x="458" y="332" fill="#fbbf24" font-size="11.5" font-weight="700" text-anchor="middle">optionalAuthenticateJwt</text>
+              <text x="458" y="348" fill="#e2e8f0" font-size="11" text-anchor="middle">헤더 없음 → 비회원 | 무효·만료 토큰 → 즉시 401</text>
+              <text x="458" y="364" fill="#94a3b8" font-size="10.5" text-anchor="middle">PRIVATE면 isVisibleTo(viewer) &amp;&amp; findActiveById</text>
+              <line x1="618" y1="330" x2="684" y2="330" stroke="#4ade80" stroke-width="2" marker-end="url(#arrow-green)" />
+              <line x1="618" y1="358" x2="684" y2="358" stroke="#f87171" stroke-width="2" marker-end="url(#arrow-red)" />
+              <rect x="688" y="312" width="256" height="28" rx="6" fill="#143326" stroke="#4ade80" />
+              <text x="816" y="330" fill="#bbf7d0" font-size="11.5" text-anchor="middle">PUBLIC 또는 활성 본인 → 200 OK</text>
+              <rect x="688" y="346" width="256" height="28" rx="6" fill="#3b1922" stroke="#f87171" />
+              <text x="816" y="364" fill="#fecaca" font-size="11.5" text-anchor="middle">비회원·타인·탈퇴 본인 → 404 POST_NOT_FOUND</text>
+            </svg>
+          </div>
+
+          <div class="callout callout-info">
+            <strong>직관적 핵심 요약 3가지</strong>
+            1) <b>존재 은닉</b>: 권한 없는 요청자에게 "비공개라서 못 본다(403)"고 말하면 그 자체가 존재 유출입니다.
+            없는 게시글과 동일한 <code>404 POST_NOT_FOUND</code>를 돌려주어 ID 열거 공격을 차단합니다.<br />
+            2) <b>지연된 활성 회원 검증</b>: <code>PUBLIC</code> 게시글을 볼 때는 <code>findActiveById</code>를 추가 호출하지 않습니다.
+            <code>PRIVATE</code> 게시글에서 작성자 ID가 일치할 때만 활성 상태를 확인하므로, 공개 트래픽 비용은 0이면서 탈퇴 회원의 잔여 토큰 접근(<code>R44</code>)도 빈틈없이 막습니다.<br />
+            3) <b>단방향 슬라이스 유지</b>: <code>/api/v1/members/me/posts</code>로 두면 <code>member → post</code> 역방향 의존이 생겨 기존 <code>post → member</code>와 순환 의존이 발생합니다.
+            <code>/api/v1/posts/me</code>는 <code>post</code> 슬라이스 안에서 완결됩니다.
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: WALKTHROUGH -->
+      <section class="doc-section" id="walkthrough">
+        <div class="section-header">
+          <span class="step-badge">STEP 3</span>
+          <h2>해설 (Walkthrough)</h2>
+        </div>
+
+        <!-- Block 1 -->
+        <article class="walk-block" id="walk-1">
+          <div class="walk-header">
+            <div class="walk-title">1. 도메인 모델 — PostVisibility 열거·파싱과 Post 열람 불변식</div>
+            <div class="walk-files">
+              <code>PostVisibility.ts</code> · <code>PostErrorCode.ts</code> · <code>Post.ts</code>
+            </div>
+          </div>
+          <p>
+            외부 프레임워크(Zod·Prisma)에 의존하지 않는 순수 도메인 계층에서 공개 범위의 허용값(<code>PUBLIC</code>, <code>PRIVATE</code>)과 열람 권한 규칙(<code>isVisibleTo</code>)을 1차 강제합니다.
+          </p>
+          <div class="diff-block">
+            <div class="diff-head">src/post/domain/PostVisibility.ts (신규) + Post.ts (핵심 발췌)</div>
+            <span class="diff-line diff-add">+export const PostVisibility = { PUBLIC: 'PUBLIC', PRIVATE: 'PRIVATE' } as const;</span>
+            <span class="diff-line diff-add">+export const DEFAULT_POST_VISIBILITY: PostVisibility = PostVisibility.PUBLIC;</span>
+            <span class="diff-line diff-add">+export function parsePostVisibility(value: unknown): PostVisibility {</span>
+            <span class="diff-line diff-add">+  if (!isPostVisibility(value)) {</span>
+            <span class="diff-line diff-add">+    throw new PostDomainException(PostErrorCode.INVALID_POST_VISIBILITY);</span>
+            <span class="diff-line diff-add">+  }</span>
+            <span class="diff-line diff-add">+  return value;</span>
+            <span class="diff-line diff-add">+}</span>
+            <span class="diff-line diff-ctx"> </span>
+            <span class="diff-line diff-del">-  public update(newTitle: PostTitle, newContent: PostContent, updatedAt: Date): void {</span>
+            <span class="diff-line diff-add">+  public update(</span>
+            <span class="diff-line diff-add">+    newTitle: PostTitle,</span>
+            <span class="diff-line diff-add">+    newContent: PostContent,</span>
+            <span class="diff-line diff-add">+    updatedAt: Date,</span>
+            <span class="diff-line diff-add">+    newVisibility?: PostVisibility,</span>
+            <span class="diff-line diff-add">+  ): void {</span>
+            <span class="diff-line diff-add">+    const nextVisibility =</span>
+            <span class="diff-line diff-add">+      newVisibility === undefined ? this._visibility : parsePostVisibility(newVisibility);</span>
+            <span class="diff-line diff-ctx">     validateTimestamps(this.createdAt, updatedAt);</span>
+            <span class="diff-line diff-ctx">     this._title = newTitle;</span>
+            <span class="diff-line diff-ctx">     this._content = newContent;</span>
+            <span class="diff-line diff-add">+    this._visibility = nextVisibility;</span>
+            <span class="diff-line diff-ctx">     this._updatedAt = new Date(updatedAt.getTime());</span>
+            <span class="diff-line diff-ctx">   }</span>
+            <span class="diff-line diff-add">+  public isVisibleTo(viewerMemberId?: number): boolean {</span>
+            <span class="diff-line diff-add">+    if (this.isPublic()) {</span>
+            <span class="diff-line diff-add">+      return true;</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+    return viewerMemberId !== undefined &amp;&amp; this.isOwnedBy(viewerMemberId);</span>
+            <span class="diff-line diff-add">+  }</span>
+          </div>
+          <div class="callout callout-warn">
+            <strong>원자적 검증 순서 (엣지 케이스)</strong>
+            <code>Post.update()</code>는 <code>parsePostVisibility(newVisibility)</code>와
+            <code>validateTimestamps()</code>를 모두 통과한 뒤에만 내부 필드를 대입합니다. 잘못된 공개 범위가
+            전달되어 예외가 발생해도 기존 <code>title</code>·<code>content</code>·<code>updatedAt</code>이
+            부분 변경되지 않습니다.
+          </div>
+        </article>
+
+        <!-- Block 2 -->
+        <article class="walk-block" id="walk-2">
+          <div class="walk-header">
+            <div class="walk-title">2. DB 스키마·마이그레이션 및 저장소 포트 분리</div>
+            <div class="walk-files">
+              <code>prisma/schema.prisma</code> · <code>migration.sql</code> · <code>PostRepository.ts</code> · <code>PrismaPostRepository.ts</code>
+            </div>
+          </div>
+          <p>
+            <code>PostRepository</code>의 모호했던 <code>findPage()</code>를 공개 전용 <code>findPublicPage()</code>로 명시하고,
+            작성자 전용 <code>findPageByAuthorId(authorId, query)</code>를 추가했습니다. MySQL 조회 패턴에 맞춰
+            2개 복합 인덱스를 정방향 마이그레이션으로 추가했습니다.
+          </p>
+          <div class="diff-block">
+            <div class="diff-head">prisma/migrations/20261221013936_add_post_visibility/migration.sql &amp; PrismaPostRepository.ts</div>
+            <span class="diff-line diff-add">+ALTER TABLE `posts` ADD COLUMN `visibility` VARCHAR(20) NOT NULL DEFAULT 'PUBLIC';</span>
+            <span class="diff-line diff-add">+CREATE INDEX `idx_posts_visibility_created_at_id` ON `posts`(`visibility`, `created_at`, `id`);</span>
+            <span class="diff-line diff-add">+CREATE INDEX `idx_posts_author_visibility_created_at_id` ON `posts`(`author_id`, `visibility`, `created_at`, `id`);</span>
+            <span class="diff-line diff-ctx"> </span>
+            <span class="diff-line diff-del">-  public async findPage(query: PostPageQuery): Promise&lt;PostRepositoryPage&gt; {</span>
+            <span class="diff-line diff-add">+  public async findPublicPage(query: PostPageQuery): Promise&lt;PostRepositoryPage&gt; {</span>
+            <span class="diff-line diff-add">+    const where = { visibility: PostVisibility.PUBLIC };</span>
+            <span class="diff-line diff-ctx">     const records = await client.postRecord.findMany({</span>
+            <span class="diff-line diff-add">+      where,</span>
+            <span class="diff-line diff-ctx">       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],</span>
+            <span class="diff-line diff-ctx">       skip: (query.page - 1) * query.size,</span>
+            <span class="diff-line diff-ctx">       take: query.size,</span>
+            <span class="diff-line diff-ctx">     });</span>
+            <span class="diff-line diff-del">-    const totalElements = await client.postRecord.count();</span>
+            <span class="diff-line diff-add">+    const totalElements = await client.postRecord.count({ where });</span>
+            <span class="diff-line diff-ctx">     return { items: records.map(toDomain), totalElements };</span>
+            <span class="diff-line diff-ctx">   }</span>
+          </div>
+          <div class="callout callout-info">
+            <strong>성능 및 타입 설계 포인트</strong>
+            1) <code>findMany</code>와 <code>count</code>가 동일한 <code>where</code> 조건을 공유하므로 비공개 게시글이
+            <code>totalElements</code>와 <code>totalPages</code> 집계에서 누락 없이 제외됩니다.<br />
+            2) <code>tsconfig.json</code>에 <code>exactOptionalPropertyTypes: true</code>가 활성화되어 있어
+            <code>AuthorPostPageQuery.visibility</code>를 <code>PostVisibility | undefined</code>로 선언했습니다.
+            덕분에 <code>PostService</code>에 불필요한 삼항 분기(Stryker equivalent mutant) 없이 객체를 그대로 전달합니다.
+          </div>
+        </article>
+
+        <!-- Block 3 -->
+        <article class="walk-block" id="walk-3">
+          <div class="walk-header">
+            <div class="walk-title">3. PostService — 비공개 단건 404 은닉 및 내 게시글 목록</div>
+            <div class="walk-files">
+              <code>PostResult.ts</code> · <code>PostService.ts</code>
+            </div>
+          </div>
+          <p>
+            <code>PostService.findById()</code>는 비공개 게시글에서 작성자 본인과 활성 회원 여부를 모두 확인합니다.
+            <code>PostService.findMyPage()</code>는 작성자 본인 1명의 닉네임만 조회하므로 <code>findAllByIds()</code> 없이
+            N+1 쿼리를 원천 차단합니다.
+          </p>
+          <div class="diff-block">
+            <div class="diff-head">src/post/application/PostService.ts</div>
+            <span class="diff-line diff-del">-  public async findById(postId: number): Promise&lt;PostDetailResult&gt; {</span>
+            <span class="diff-line diff-add">+  public async findById(postId: number, viewerMemberId?: number): Promise&lt;PostDetailResult&gt; {</span>
+            <span class="diff-line diff-ctx">     validatePostId(postId);</span>
+            <span class="diff-line diff-ctx">     const post = await this.requirePost(postId);</span>
+            <span class="diff-line diff-add">+    if (post.isPrivate()) {</span>
+            <span class="diff-line diff-add">+      if (!post.isVisibleTo(viewerMemberId)) {</span>
+            <span class="diff-line diff-add">+        throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);</span>
+            <span class="diff-line diff-add">+      }</span>
+            <span class="diff-line diff-add">+      const activeAuthor = await this.memberRepository.findActiveById(post.authorId);</span>
+            <span class="diff-line diff-add">+      if (activeAuthor === null) {</span>
+            <span class="diff-line diff-add">+        throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);</span>
+            <span class="diff-line diff-add">+      }</span>
+            <span class="diff-line diff-add">+      return toPostDetailResult(post, activeAuthor.displayNickname());</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-ctx">     const authorNickname = await this.resolveAuthorNickname(post.authorId);</span>
+            <span class="diff-line diff-ctx">     return toPostDetailResult(post, authorNickname);</span>
+            <span class="diff-line diff-ctx">   }</span>
+            <span class="diff-line diff-ctx"> </span>
+            <span class="diff-line diff-add">+  public async findMyPage(</span>
+            <span class="diff-line diff-add">+    authorId: number,</span>
+            <span class="diff-line diff-add">+    page: number = PostService.DEFAULT_PAGE,</span>
+            <span class="diff-line diff-add">+    size: number = PostService.DEFAULT_SIZE,</span>
+            <span class="diff-line diff-add">+    visibility?: PostVisibility,</span>
+            <span class="diff-line diff-add">+  ): Promise&lt;PostPageResult&gt; {</span>
+            <span class="diff-line diff-add">+    validatePagination(page, size);</span>
+            <span class="diff-line diff-add">+    const validatedVisibility = visibility === undefined ? undefined : parsePostVisibility(visibility);</span>
+            <span class="diff-line diff-add">+    const authorNickname = await this.requireActiveAuthorNickname(authorId);</span>
+            <span class="diff-line diff-add">+    const repositoryPage = await this.postRepository.findPageByAuthorId(authorId, {</span>
+            <span class="diff-line diff-add">+      page, size, visibility: validatedVisibility,</span>
+            <span class="diff-line diff-add">+    });</span>
+            <span class="diff-line diff-add">+    ...</span>
+            <span class="diff-line diff-add">+  }</span>
+          </div>
+          <div class="callout callout-sec">
+            <strong>보안 연동: 탈퇴 회원의 비공개 게시글 보호 (R44 + R50)</strong>
+            회원이 탈퇴한 직후 아직 만료되지 않은 액세스 토큰으로 본인의 기존 비공개 게시글을 조회할 수 있습니다.
+            <code>isVisibleTo(viewerMemberId)</code>만 검사하면 탈퇴 회원이 통과할 위험이 있으므로,
+            <code>findActiveById(post.authorId)</code>로 활성 회원임을 함께 확인해 <code>404 POST_NOT_FOUND</code>로
+            차단합니다. 동시에 활성 닉네임을 1회 조회로 재사용해 불필요한 2중 DB 조회도 제거했습니다.
+          </div>
+        </article>
+
+        <!-- Block 4 -->
+        <article class="walk-block" id="walk-4">
+          <div class="walk-header">
+            <div class="walk-title">4. CommentService — 비공개 게시글의 댓글 작성·목록 404 은닉</div>
+            <div class="walk-files">
+              <code>src/comment/application/CommentService.ts</code>
+            </div>
+          </div>
+          <p>
+            게시글 단건 조회만 막고 댓글 엔드포인트를 열어두면 <code>GET /posts/:postId/comments</code>가 <code>200 OK</code>를
+            반환하면서 비공개 게시글의 존재와 댓글 본문이 유출됩니다. <code>CommentService</code>의 작성·목록 조회 모두
+            <code>Post.isVisibleTo()</code>를 적용했습니다.
+          </p>
+          <div class="diff-block">
+            <div class="diff-head">src/comment/application/CommentService.ts</div>
+            <span class="diff-line diff-del">-    await this.requirePostExists(postId);</span>
+            <span class="diff-line diff-add">+    const post = await this.requirePost(postId);</span>
+            <span class="diff-line diff-add">+    if (!post.isVisibleTo(authorId)) {</span>
+            <span class="diff-line diff-add">+      throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-ctx">     const authorNickname = await this.requireActiveAuthorNickname(authorId);</span>
+            <span class="diff-line diff-ctx"> </span>
+            <span class="diff-line diff-add">+  private async requireReadablePost(postId: number, viewerMemberId?: number): Promise&lt;void&gt; {</span>
+            <span class="diff-line diff-add">+    const post = await this.requirePost(postId);</span>
+            <span class="diff-line diff-add">+    if (!post.isPrivate()) { return; }</span>
+            <span class="diff-line diff-add">+    if (!post.isVisibleTo(viewerMemberId)) {</span>
+            <span class="diff-line diff-add">+      throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+    const activeAuthor = await this.memberRepository.findActiveById(post.authorId);</span>
+            <span class="diff-line diff-add">+    if (activeAuthor === null) {</span>
+            <span class="diff-line diff-add">+      throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+  }</span>
+          </div>
+          <div class="callout callout-warn">
+            <strong>설계 경계: 공개 → 비공개 전환 후 기존 타인 댓글의 수정·삭제</strong>
+            비공개 게시글의 존재 여부 노출은 <code>/posts/:postId/comments</code> 경로에서 차단합니다.
+            이미 공개 시점에 타인이 작성해 둔 댓글 단건(<code>PATCH/DELETE /api/v1/comments/:commentId</code>)은
+            댓글 작성자 본인 인가(<code>R36</code>) 규칙을 유지하여 본인이 작성한 댓글에 대한 통제권을 보존합니다.
+          </div>
+        </article>
+
+        <!-- Block 5 -->
+        <article class="walk-block" id="walk-5">
+          <div class="walk-header">
+            <div class="walk-title">5. 선택적 JWT 인증 미들웨어 (OptionalAuthentication)</div>
+            <div class="walk-files">
+              <code>src/auth/web/authenticateJwt.ts</code>
+            </div>
+          </div>
+          <p>
+            필수 인증과 선택적 인증이 토큰 파싱 로직을 중복하지 않도록 <code>extractMemberIdFromHeader()</code>로
+            공통화했습니다. <code>Authorization</code> 헤더가 없을 때만 비회원으로 통과하고, 헤더가 있으면
+            필수 인증과 동일한 엄격 기준으로 <code>401</code>을 반환합니다.
+          </p>
+          <div class="diff-block">
+            <div class="diff-head">src/auth/web/authenticateJwt.ts</div>
+            <span class="diff-line diff-add">+function extractMemberIdFromHeader(authorizationHeader: string, tokenProvider: TokenProvider): number {</span>
+            <span class="diff-line diff-add">+  if (!authorizationHeader.startsWith(BEARER_PREFIX)) {</span>
+            <span class="diff-line diff-add">+    throw new AuthException(AuthErrorCode.INVALID_TOKEN);</span>
+            <span class="diff-line diff-add">+  }</span>
+            <span class="diff-line diff-add">+  const accessToken = authorizationHeader.slice(BEARER_PREFIX.length);</span>
+            <span class="diff-line diff-add">+  return tokenProvider.extractMemberId(accessToken);</span>
+            <span class="diff-line diff-add">+}</span>
+            <span class="diff-line diff-ctx"> </span>
+            <span class="diff-line diff-add">+export function createOptionalAuthenticateJwtMiddleware(tokenProvider: TokenProvider): RequestHandler {</span>
+            <span class="diff-line diff-add">+  return (req: Request, _res: Response, next: NextFunction): void =&gt; {</span>
+            <span class="diff-line diff-add">+    const authorizationHeader = req.header('authorization');</span>
+            <span class="diff-line diff-add">+    if (authorizationHeader !== undefined) {</span>
+            <span class="diff-line diff-add">+      (req as AuthenticatedRequest).authenticatedMemberId = extractMemberIdFromHeader(</span>
+            <span class="diff-line diff-add">+        authorizationHeader, tokenProvider,</span>
+            <span class="diff-line diff-add">+      );</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+    next();</span>
+            <span class="diff-line diff-add">+  };</span>
+            <span class="diff-line diff-add">+}</span>
+          </div>
+          <div class="callout callout-info">
+            <strong>트레이드오프: 만료 토큰을 무시하지 않고 401을 반환하는 이유</strong>
+            만료 토큰을 무시하고 비회원으로 강등하면, 로그인한 작성자가 본인의 비공개 게시글을 열 때
+            <code>401</code> 대신 <code>404 POST_NOT_FOUND</code>를 받게 됩니다. 클라이언트는 글이 삭제된 것으로
+            오해하고 리프레시 토큰 재발급(<code>POST /api/v1/auth/refresh</code>)을 시도할 수 없게 됩니다.
+          </div>
+        </article>
+
+        <!-- Block 6 -->
+        <article class="walk-block" id="walk-6">
+          <div class="walk-header">
+            <div class="walk-title">6. 웹 스키마·응답 직렬화·라우터 선행 등록 및 App 조립</div>
+            <div class="walk-files">
+              <code>postSchemas.ts</code> · <code>PostResponse.ts</code> · <code>PostController.ts</code> · <code>postRouter.ts</code> · <code>commentRouter.ts</code> · <code>app.ts</code>
+            </div>
+          </div>
+          <p>
+            Zod v4 경계 검증에 선택적 <code>postVisibilitySchema</code>를 추가하고, 모든 게시글 응답에
+            <code>visibility</code>를 포함했습니다. Express 5 라우터에서는 정적 경로 <code>/me</code>를
+            동적 파라미터 <code>/:postId</code>보다 앞에 등록해 경로 충돌을 원천 차단했습니다.
+          </p>
+          <div class="diff-block">
+            <div class="diff-head">src/post/web/postRouter.ts &amp; src/app.ts</div>
+            <span class="diff-line diff-ctx"> export function createPostRouter(</span>
+            <span class="diff-line diff-ctx">   postController: PostController,</span>
+            <span class="diff-line diff-ctx">   authenticateJwt?: RequestHandler,</span>
+            <span class="diff-line diff-add">+  optionalAuthenticateJwt?: RequestHandler,</span>
+            <span class="diff-line diff-ctx"> ): Router {</span>
+            <span class="diff-line diff-ctx">   const router = Router();</span>
+            <span class="diff-line diff-ctx">   router.get('/', postController.list);</span>
+            <span class="diff-line diff-del">-  router.get('/:postId', postController.getById);</span>
+            <span class="diff-line diff-ctx">   if (authenticateJwt !== undefined) {</span>
+            <span class="diff-line diff-add">+    router.get('/me', authenticateJwt, postController.listMine);</span>
+            <span class="diff-line diff-ctx">     router.post('/', authenticateJwt, postController.create);</span>
+            <span class="diff-line diff-ctx">     router.patch('/:postId', authenticateJwt, postController.update);</span>
+            <span class="diff-line diff-ctx">     router.delete('/:postId', authenticateJwt, postController.delete);</span>
+            <span class="diff-line diff-ctx">   }</span>
+            <span class="diff-line diff-add">+  if (optionalAuthenticateJwt !== undefined) {</span>
+            <span class="diff-line diff-add">+    router.get('/:postId', optionalAuthenticateJwt, postController.getById);</span>
+            <span class="diff-line diff-add">+  } else {</span>
+            <span class="diff-line diff-add">+    router.get('/:postId', postController.getById);</span>
+            <span class="diff-line diff-add">+  }</span>
+            <span class="diff-line diff-ctx">   return router;</span>
+            <span class="diff-line diff-ctx"> }</span>
+          </div>
+          <div class="callout callout-warn">
+            <strong>회귀 주의: Express 라우터 등록 순서와 응답 계약 변화</strong>
+            1) <code>GET /:postId</code>가 <code>GET /me</code>보다 위에 있으면 <code>/api/v1/posts/me</code>가
+            <code>postId = "me"</code>로 매칭되어 <code>400 INVALID_INPUT</code> 오류를 냅니다.<br />
+            2) 모든 게시글 상세·목록 응답에 <code>visibility</code> 필드가 추가되므로, 응답 JSON 전체를
+            <code>toEqual()</code>로 엄격 비교하는 기존 테스트(<code>Post.api.test.ts</code>, <code>PostFlow.e2e.test.ts</code>)도
+            함께 갱신해야 합니다.
+          </div>
+        </article>
+      </section>
+
+      <!-- SECTION 4: RECALL QUIZ (PR GATE) -->
+      <section class="doc-section" id="quiz">
+        <div class="section-header">
+          <span class="step-badge">STEP 4</span>
+          <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+        </div>
+
+        <div class="card">
+          <p style="margin-top: 0">
+            5문제를 풀고 <strong>PR 게이트 채점하기</strong>를 누르면 인지 부채 해소 여부를 판정합니다.
+            <strong>4문제 이상(80% 이상)</strong> 정답이면 <code>PASS</code>, 3문제 이하이면 <code>HOLD</code>와
+            함께 복습할 해설 섹션 링크를 표시합니다.
+          </p>
+        </div>
+
+        <!-- Q1 -->
+        <div class="quiz-card" data-qid="q1">
+          <div class="quiz-meta">
+            <span>Q1 · 변경 목적 및 맥락 이해</span>
+            <span class="q-status" id="status-q1">미제출</span>
+          </div>
+          <p class="quiz-q">
+            비회원이나 타인 인증 회원이 <code>PRIVATE</code> 게시글의 단건 조회(<code>GET /api/v1/posts/:postId</code>)
+            또는 댓글 목록 조회를 요청할 때, 시스템이 <code>401</code>/<code>403</code> 대신
+            <code>404 Not Found (POST_NOT_FOUND)</code>로 통일하여 응답하는 핵심 이유는 무엇입니까?
+          </p>
+          <div class="options">
+            <label class="opt-label">
+              <input type="radio" name="q1" value="a" />
+              <span>Express 5의 글로벌 오류 미들웨어가 <code>403 Forbidden</code> 상태 코드를 지원하지 않기 때문이다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q1" value="b" />
+              <span>임의의 <code>postId</code>를 순회하는 외부 요청자가 <code>401</code>/<code>403</code>과 <code>404</code>의 차이를 통해 비공개 게시글의 존재 여부를 열거(enumeration)하지 못하도록 은닉하기 위해서다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q1" value="c" />
+              <span>비공개 게시글은 MySQL 테이블에서 소프트 삭제되어 실제로 조회할 수 없기 때문이다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q1" value="d" />
+              <span>작성자 본인도 비공개 게시글 단건 조회를 할 수 없도록 통일하기 위해서다.</span>
+            </label>
+          </div>
+          <div class="quiz-actions">
+            <button type="button" class="btn btn-secondary" onclick="checkOne('q1')">이 문제 확인</button>
+          </div>
+          <div class="feedback" id="fb-q1"></div>
+        </div>
+
+        <!-- Q2 -->
+        <div class="quiz-card" data-qid="q2">
+          <div class="quiz-meta">
+            <span>Q2 · 핵심 로직 및 데이터 흐름 추적</span>
+            <span class="q-status" id="status-q2">미제출</span>
+          </div>
+          <p class="quiz-q">
+            <code>PostService.findById(postId, viewerMemberId)</code>에서
+            <code>MemberRepository.findActiveById(post.authorId)</code>는 언제 호출되며, 그 목적은 무엇입니까?
+          </p>
+          <div class="options">
+            <label class="opt-label">
+              <input type="radio" name="q2" value="a" />
+              <span><code>PUBLIC</code>과 <code>PRIVATE</code> 모든 게시글 조회에서 항상 호출하여 탈퇴 회원의 공개 게시글도 <code>404</code>로 차단한다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q2" value="b" />
+              <span><code>PRIVATE</code> 게시글이고 <code>post.isVisibleTo(viewerMemberId)</code>가 참일 때만 호출하여, 이미 탈퇴한 작성자의 잔여 액세스 토큰 접근을 <code>404 POST_NOT_FOUND</code>로 차단하고 활성 닉네임을 얻는다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q2" value="c" />
+              <span>비회원(<code>viewerMemberId === undefined</code>)이 요청했을 때만 호출하여 닉네임을 조회한다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q2" value="d" />
+              <span><code>PostService.findById()</code>에서는 호출하지 않고, 오직 <code>authenticateJwt</code> 미들웨어에서만 호출한다.</span>
+            </label>
+          </div>
+          <div class="quiz-actions">
+            <button type="button" class="btn btn-secondary" onclick="checkOne('q2')">이 문제 확인</button>
+          </div>
+          <div class="feedback" id="fb-q2"></div>
+        </div>
+
+        <!-- Q3 -->
+        <div class="quiz-card" data-qid="q3">
+          <div class="quiz-meta">
+            <span>Q3 · 엣지 케이스 및 예외 처리 동작</span>
+            <span class="q-status" id="status-q3">미제출</span>
+          </div>
+          <p class="quiz-q">
+            클라이언트가 <strong>만료된 액세스 토큰</strong>을 <code>Authorization: Bearer &lt;expired&gt;</code> 헤더에 담아
+            <strong>공개(<code>PUBLIC</code>) 게시글</strong>의 <code>GET /api/v1/posts/:postId</code>를 호출하면 어떤 응답을 받습니까?
+          </p>
+          <div class="options">
+            <label class="opt-label">
+              <input type="radio" name="q3" value="a" />
+              <span>대상 게시글이 <code>PUBLIC</code>이므로 만료 토큰을 무시하고 비회원으로 강등해 <code>200 OK</code>를 반환한다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q3" value="b" />
+              <span><code>404 Not Found (POST_NOT_FOUND)</code>를 반환한다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q3" value="c" />
+              <span><code>createOptionalAuthenticateJwtMiddleware</code>가 헤더가 존재하는 이상 토큰을 엄격 검증하므로, 공개 여부와 무관하게 <code>401 Unauthorized (EXPIRED_TOKEN)</code>를 반환한다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q3" value="d" />
+              <span><code>400 Bad Request (INVALID_INPUT)</code>를 반환한다.</span>
+            </label>
+          </div>
+          <div class="quiz-actions">
+            <button type="button" class="btn btn-secondary" onclick="checkOne('q3')">이 문제 확인</button>
+          </div>
+          <div class="feedback" id="fb-q3"></div>
+        </div>
+
+        <!-- Q4 -->
+        <div class="quiz-card" data-qid="q4">
+          <div class="quiz-meta">
+            <span>Q4 · 설계 선택 근거 및 대안과의 트레이드오프</span>
+            <span class="q-status" id="status-q4">미제출</span>
+          </div>
+          <p class="quiz-q">
+            내 게시글 목록 엔드포인트를 <code>GET /api/v1/members/me/posts</code> 대신
+            <code>GET /api/v1/posts/me</code>로 채택한 아키텍처 근거와 <code>postRouter.ts</code>에서의 필수 주의사항으로 가장 정확한 것은?
+          </p>
+          <div class="options">
+            <label class="opt-label">
+              <input type="radio" name="q4" value="a" />
+              <span><code>member</code> 슬라이스가 <code>PostService</code>를 참조하면 기존 <code>post → member</code>와 순환 의존이 발생하므로 <code>post</code> 슬라이스 안에 배치했고, Express 경로 충돌을 막기 위해 <code>GET /me</code>를 <code>GET /:postId</code>보다 먼저 등록해야 한다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q4" value="b" />
+              <span><code>memberRouter</code>에는 <code>authenticateJwt</code> 미들웨어를 연결할 수 없기 때문이며, 라우트 등록 순서는 Express가 자동 정렬하므로 무관하다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q4" value="c" />
+              <span>URL 길이를 줄이기 위한 선택이며, <code>GET /:postId</code>를 먼저 등록하고 <code>GET /me</code>를 뒤에 등록해야 한다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q4" value="d" />
+              <span><code>GET /api/v1/posts/me</code>는 비회원도 접근해야 하므로 <code>member</code> 라우터에서 분리했다.</span>
+            </label>
+          </div>
+          <div class="quiz-actions">
+            <button type="button" class="btn btn-secondary" onclick="checkOne('q4')">이 문제 확인</button>
+          </div>
+          <div class="feedback" id="fb-q4"></div>
+        </div>
+
+        <!-- Q5 -->
+        <div class="quiz-card" data-qid="q5">
+          <div class="quiz-meta">
+            <span>Q5 · 회귀 위험 및 변경 파급 범위</span>
+            <span class="q-status" id="status-q5">미제출</span>
+          </div>
+          <p class="quiz-q">
+            기존 클라이언트와 테스트 코드에 대한 이번 7차 확장의 하위 호환성 및 변경 파급 범위 설명으로 옳은 것은?
+          </p>
+          <div class="options">
+            <label class="opt-label">
+              <input type="radio" name="q5" value="a" />
+              <span><code>PATCH /api/v1/posts/:postId</code>에서 <code>visibility</code>를 생략하면 자동으로 <code>PUBLIC</code>으로 초기화된다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q5" value="b" />
+              <span><code>POST</code>/<code>PATCH</code> 요청에서는 <code>visibility</code>를 생략해도 하위 호환(작성 시 <code>PUBLIC</code>, 수정 시 기존 값 유지)되지만, 모든 게시글 응답 JSON에 <code>visibility</code> 필드가 추가되므로 전체 객체를 엄격 비교하는 기존 테스트 어설션은 갱신이 필요하다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q5" value="c" />
+              <span><code>GET /api/v1/posts</code>에 작성자 본인의 액세스 토큰을 전달하면 본인의 <code>PRIVATE</code> 게시글도 공개 목록에 함께 포함된다.</span>
+            </label>
+            <label class="opt-label">
+              <input type="radio" name="q5" value="d" />
+              <span><code>posts</code> 테이블에 <code>visibility</code> 컬럼을 추가하면서 기존 행의 값이 모두 <code>NULL</code>로 저장되므로 별도 데이터 백필 스크립트가 필수다.</span>
+            </label>
+          </div>
+          <div class="quiz-actions">
+            <button type="button" class="btn btn-secondary" onclick="checkOne('q5')">이 문제 확인</button>
+          </div>
+          <div class="feedback" id="fb-q5"></div>
+        </div>
+
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px">
+          <button type="button" class="btn" onclick="gradeAll()">PR 게이트 전체 채점하기</button>
+          <button type="button" class="btn btn-secondary" onclick="resetQuiz()">퀴즈 초기화</button>
+        </div>
+
+        <div class="gate-banner" id="gate-banner">
+          <p class="gate-title" id="gate-title">PR 게이트 대기 중 (0 / 5 채점됨)</p>
+          <p id="gate-desc" style="margin: 0; color: var(--muted)">
+            5문제를 모두 선택한 뒤 "PR 게이트 전체 채점하기"를 눌러 PASS(4/5 이상) 여부를 확인하세요.
+          </p>
+          <ul class="review-list" id="review-list" style="display: none"></ul>
+        </div>
+      </section>
+
+      <footer>
+        blog-system-node · 7차 확장 Explain Diff 학습 문서 · 2026-12-21 · 오프라인 단일 HTML
+      </footer>
+    </main>
+
+    <script>
+      const QUIZ_DATA = {
+        q1: {
+          answer: 'b',
+          sectionId: 'walk-3',
+          sectionLabel: '해설 3·4: 비공개 404 은닉 및 댓글 연동',
+          explain:
+            '권한 없는 요청자에게 401/403과 404를 다르게 반환하면 외부 공격자가 postId를 순회하며 비공개 게시글의 존재를 탐지(enumeration)할 수 있습니다. 따라서 존재하지 않는 게시글과 동일한 404 POST_NOT_FOUND로 통일합니다.',
+        },
+        q2: {
+          answer: 'b',
+          sectionId: 'walk-3',
+          sectionLabel: '해설 3: PostService — 탈퇴 작성자 잔여 토큰 차단',
+          explain:
+            'PUBLIC 게시글 조회에는 추가 회원 조회를 발생시키지 않고, PRIVATE 게시글에서 viewerMemberId가 작성자 ID와 일치할 때만 findActiveById()로 활성 회원인지 검증합니다. 탈퇴한 작성자의 잔여 토큰은 404 POST_NOT_FOUND로 차단됩니다.',
+        },
+        q3: {
+          answer: 'c',
+          sectionId: 'walk-5',
+          sectionLabel: '해설 5: 선택적 JWT 인증 미들웨어',
+          explain:
+            'createOptionalAuthenticateJwtMiddleware는 Authorization 헤더가 없는 경우에만 비회원으로 통과시킵니다. 헤더가 존재하는데 만료·무효 토큰이면 401 Unauthorized로 거절해 클라이언트가 만료를 인지하고 리프레시 재발급을 수행할 수 있게 합니다.',
+        },
+        q4: {
+          answer: 'a',
+          sectionId: 'walk-6',
+          sectionLabel: '해설 6: 라우터 선행 등록 및 아키텍처 경계',
+          explain:
+            'post → member 단방향 그래프를 지키고 dependency-cruiser 순환 의존 0건을 유지하기 위해 GET /api/v1/posts/me를 post 슬라이스에 배치했습니다. Express 5에서는 정적 경로 /me를 동적 경로 /:postId보다 먼저 등록해야 매칭 충돌이 나지 않습니다.',
+        },
+        q5: {
+          answer: 'b',
+          sectionId: 'walk-6',
+          sectionLabel: '해설 1·6: 하위 호환성 및 응답 계약 변화',
+          explain:
+            '작성 시 생략은 PUBLIC, 수정 시 생략은 기존 visibility 유지로 요청 하위 호환을 보장하며, 마이그레이션 컬럼도 DEFAULT "PUBLIC"으로 기존 행을 안전하게 채웁니다. 다만 응답 JSON에 visibility가 추가되므로 엄격 비교(toEqual) 테스트는 갱신이 필요합니다.',
+        },
+      };
+
+      const gradedState = {};
+
+      function checkOne(qid) {
+        const selected = document.querySelector(`input[name="${qid}"]:checked`);
+        const fb = document.getElementById(`fb-${qid}`);
+        const status = document.getElementById(`status-${qid}`);
+        const meta = QUIZ_DATA[qid];
+
+        if (!selected) {
+          fb.className = 'feedback wrong';
+          fb.innerHTML = '보기를 먼저 선택해 주세요.';
+          return null;
+        }
+
+        const isCorrect = selected.value === meta.answer;
+        gradedState[qid] = isCorrect;
+        status.textContent = isCorrect ? '정답' : '오답';
+        status.style.color = isCorrect ? 'var(--green)' : 'var(--red)';
+
+        fb.className = `feedback ${isCorrect ? 'correct' : 'wrong'}`;
+        fb.innerHTML = `<strong>${isCorrect ? '정답입니다.' : '오답입니다.'}</strong> ${meta.explain} <br /><a href="#${meta.sectionId}">→ ${meta.sectionLabel} 다시 보기</a>`;
+
+        updateProgress();
+        return isCorrect;
+      }
+
+      function gradeAll() {
+        const qids = Object.keys(QUIZ_DATA);
+        let answered = 0;
+        let correct = 0;
+        const wrongs = [];
+
+        for (const qid of qids) {
+          const result = checkOne(qid);
+          if (result !== null) {
+            answered += 1;
+            if (result) {
+              correct += 1;
+            } else {
+              wrongs.push(qid);
+            }
+          } else {
+            wrongs.push(qid);
+          }
+        }
+
+        const banner = document.getElementById('gate-banner');
+        const title = document.getElementById('gate-title');
+        const desc = document.getElementById('gate-desc');
+        const reviewList = document.getElementById('review-list');
+
+        if (answered < qids.length) {
+          banner.className = 'gate-banner hold';
+          title.textContent = `HOLD — 아직 풀지 않은 문제가 있습니다 (${answered}/${qids.length} 응답)`;
+          desc.textContent = '5문제를 모두 선택한 뒤 다시 채점해 주세요.';
+          reviewList.style.display = 'none';
+          return;
+        }
+
+        const passed = correct >= 4;
+        const pct = Math.round((correct / qids.length) * 100);
+
+        if (passed) {
+          banner.className = 'gate-banner pass';
+          title.textContent = `PASS (PR 승인 준비 완료) — ${correct}/${qids.length} 정답 (${pct}%)`;
+          desc.textContent =
+            '7차 확장(게시글 공개 범위 · 선택적 JWT 인증 · 내 게시글 목록)의 핵심 맥락, 보안 은닉 로직, 아키텍처 경계를 충분히 이해했습니다.';
+          reviewList.style.display = 'none';
+        } else {
+          banner.className = 'gate-banner hold';
+          title.textContent = `HOLD (복습 필요) — ${correct}/${qids.length} 정답 (${pct}%)`;
+          desc.textContent =
+            'PR 통과 기준은 4문제 이상(80% 이상)입니다. 아래 틀린 문제의 해설 섹션을 복습한 뒤 다시 도전해 주세요.';
+          reviewList.innerHTML = wrongs
+            .map((qid) => {
+              const m = QUIZ_DATA[qid];
+              return `<li><strong>${qid.toUpperCase()}</strong>: <a href="#${m.sectionId}">${m.sectionLabel}</a></li>`;
+            })
+            .join('');
+          reviewList.style.display = 'block';
+        }
+        updateProgress();
+      }
+
+      function resetQuiz() {
+        for (const qid of Object.keys(QUIZ_DATA)) {
+          delete gradedState[qid];
+          document.querySelectorAll(`input[name="${qid}"]`).forEach((el) => {
+            el.checked = false;
+          });
+          const fb = document.getElementById(`fb-${qid}`);
+          fb.className = 'feedback';
+          fb.innerHTML = '';
+          const st = document.getElementById(`status-${qid}`);
+          st.textContent = '미제출';
+          st.style.color = 'var(--accent)';
+        }
+        const banner = document.getElementById('gate-banner');
+        banner.className = 'gate-banner';
+        document.getElementById('gate-title').textContent = 'PR 게이트 대기 중 (0 / 5 채점됨)';
+        document.getElementById('gate-desc').textContent =
+          '5문제를 모두 선택한 뒤 "PR 게이트 전체 채점하기"를 눌러 PASS(4/5 이상) 여부를 확인하세요.';
+        document.getElementById('review-list').style.display = 'none';
+        updateProgress();
+      }
+
+      function updateProgress() {
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const scrollPct = docHeight > 0 ? Math.min(100, Math.round((window.scrollY / docHeight) * 100)) : 0;
+        document.getElementById('progress-bar').style.width = `${scrollPct}%`;
+
+        const solvedCount = Object.keys(gradedState).length;
+        const correctCount = Object.values(gradedState).filter(Boolean).length;
+        document.getElementById('nav-progress-text').textContent =
+          `읽기 ${scrollPct}% · 퀴즈 ${correctCount}/${solvedCount || 5}`;
+
+        const sections = ['context', 'intuition', 'walkthrough', 'quiz'];
+        let current = sections[0];
+        for (const id of sections) {
+          const el = document.getElementById(id);
+          if (el && el.getBoundingClientRect().top <= 140) {
+            current = id;
+          }
+        }
+        document.querySelectorAll('.nav-links a').forEach((a) => {
+          a.classList.toggle('active', a.dataset.sec === current);
+        });
+      }
+
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      window.addEventListener('load', updateProgress);
+    </script>
+  </body>
+</html>
