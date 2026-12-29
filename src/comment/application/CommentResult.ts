@@ -16,6 +16,7 @@ export interface CommentPageResult {
   readonly size: number;
   readonly totalElements: number;
   readonly totalPages: number;
+  readonly hasNext: boolean;
 }
 
 export function toCommentItemResult(comment: Comment, authorNickname: string): CommentItemResult {

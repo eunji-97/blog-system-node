@@ -23,7 +23,7 @@ export const COMMENT_ERROR_DEFAULT_MESSAGES: Readonly<Record<CommentErrorCode, s
   [CommentErrorCode.INVALID_COMMENT_CONTENT]:
     '댓글 본문은 비어 있을 수 없으며 1자 이상 1,000자 이하이어야 합니다.',
   [CommentErrorCode.INVALID_PAGINATION]:
-    '페이지 번호는 1 이상, 페이지 크기는 1 이상 50 이하의 정수이어야 합니다.',
+    '페이지 번호는 0 이상, 페이지 크기는 1 이상 100 이하의 정수이어야 합니다.',
   [CommentErrorCode.COMMENT_NOT_FOUND]: '댓글을 찾을 수 없습니다.',
   [CommentErrorCode.COMMENT_FORBIDDEN]: '댓글을 수정하거나 삭제할 권한이 없습니다.',
 };

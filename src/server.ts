@@ -14,6 +14,7 @@ import { PrismaCommentRepository } from './comment/infrastructure/PrismaCommentR
 import { createLogger } from './common/infrastructure/logger.js';
 import { createPrismaClient } from './common/infrastructure/prisma.js';
 import { PrismaTransactionManager } from './common/infrastructure/PrismaTransactionManager.js';
+import { parseCorsAllowedOrigins } from './common/web/corsMiddleware.js';
 import { MemberService } from './member/application/MemberService.js';
 import { PrismaMemberRepository } from './member/infrastructure/PrismaMemberRepository.js';
 import { PostService } from './post/application/PostService.js';
@@ -68,8 +69,11 @@ const postService = new PostService(
 );
 const commentService = new CommentService(commentRepository, postRepository, memberRepository);
 
+const corsAllowedOrigins = parseCorsAllowedOrigins(process.env['CORS_ALLOWED_ORIGINS']);
+
 const app = createApp({
   logger,
+  corsAllowedOrigins,
   memberService,
   authService,
   postService,

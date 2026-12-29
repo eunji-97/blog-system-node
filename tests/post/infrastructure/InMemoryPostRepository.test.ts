@@ -71,15 +71,15 @@ describe('InMemoryPostRepository', () => {
       Post.create(2, PostTitle.create('공개3'), PostContent.create('본문3'), t2),
     );
 
-    const firstPage = await repository.findPublicPage({ page: 1, size: 2 });
+    const firstPage = await repository.findPublicPage({ page: 0, size: 2 });
     expect(firstPage.totalElements).toBe(3);
     expect(firstPage.items.map((item) => item.id)).toEqual([4, 3]);
 
-    const secondPage = await repository.findPublicPage({ page: 2, size: 2 });
+    const secondPage = await repository.findPublicPage({ page: 1, size: 2 });
     expect(secondPage.totalElements).toBe(3);
     expect(secondPage.items.map((item) => item.id)).toEqual([1]);
 
-    const emptyPage = await repository.findPublicPage({ page: 3, size: 2 });
+    const emptyPage = await repository.findPublicPage({ page: 2, size: 2 });
     expect(emptyPage.totalElements).toBe(3);
     expect(emptyPage.items).toEqual([]);
   });
@@ -114,12 +114,12 @@ describe('InMemoryPostRepository', () => {
       ),
     );
 
-    const allMine = await repository.findPageByAuthorId(1, { page: 1, size: 2 });
+    const allMine = await repository.findPageByAuthorId(1, { page: 0, size: 2 });
     expect(allMine.totalElements).toBe(3);
     expect(allMine.items.map((item) => item.id)).toEqual([4, 2]);
 
     const publicOnly = await repository.findPageByAuthorId(1, {
-      page: 1,
+      page: 0,
       size: 10,
       visibility: PostVisibility.PUBLIC,
     });
@@ -127,7 +127,7 @@ describe('InMemoryPostRepository', () => {
     expect(publicOnly.items.map((item) => item.id)).toEqual([1]);
 
     const privateOnly = await repository.findPageByAuthorId(1, {
-      page: 1,
+      page: 0,
       size: 10,
       visibility: PostVisibility.PRIVATE,
     });

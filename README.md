@@ -93,6 +93,13 @@
 - [x] Phase 4: 선택적 JWT 인증 미들웨어(`createOptionalAuthenticateJwtMiddleware`), `GET /api/v1/posts/me`(`/:postId` 선행 등록), 게시글·댓글 웹 계층 확장 및 API 통합 테스트 검증
 - [x] Phase 5: 게시글 공개 범위·내 게시글 목록 전체 무세션 E2E 검증(`PostVisibilityFlow.e2e.test.ts`), Docker MySQL `8.4` 통합 테스트, 변이 테스트 100% 및 문서 정합성 검증
 
+### 8차 확장: 프론트엔드(`blog-system-front`) 연동 CORS · API 계약 정렬 (`AC105`–`AC114`)
+
+- [x] Phase 0: `blog-system-front` API 클라이언트 대조, 설계 문서(`ADR-0013`, `08-frontend-integration.md`) 작성
+- [x] Phase 1: 환경 변수(`CORS_ALLOWED_ORIGINS`) 기반 CORS 미들웨어(`corsMiddleware.ts`), `app.ts`·`server.ts`·`.env.example` 연결 및 변이 테스트 100% 검증
+- [x] Phase 2: `PUT /api/v1/posts/:postId` 병행, 0-based 페이징(`page >= 0` 기본 `0`, `size` `1`–`100` 기본 `20`)·`hasNext` 정렬, `profileImageUrl: null`·`authorProfileImageUrl: null` 응답 호환 및 변이 테스트 100% 검증
+- [x] Phase 3: `blog-system-front/.env.local`(`EXPO_PUBLIC_API_BASE_URL=http://localhost:3000`) 연결 및 실제 `http://localhost:3000` 서버 + MySQL `8.4` 실동작 HTTP 연동 검증
+
 ---
 
 ## 문서 구조 (`docs/`)

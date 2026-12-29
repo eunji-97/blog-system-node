@@ -71,6 +71,7 @@ describe('회원 프로필 수정 API (닉네임·비밀번호)', () => {
         id: created.id,
         email: 'profile@example.com',
         nickname: '새닉네임2',
+        profileImageUrl: null,
       });
       expect(patchRes.headers['set-cookie']).toBeUndefined();
       expect(JSON.stringify(patchRes.body)).not.toContain(rawPassword);
@@ -102,6 +103,7 @@ describe('회원 프로필 수정 API (닉네임·비밀번호)', () => {
         id: created.id,
         email: 'same@example.com',
         nickname: '그대로닉',
+        profileImageUrl: null,
       });
       expect(res.headers['set-cookie']).toBeUndefined();
     });

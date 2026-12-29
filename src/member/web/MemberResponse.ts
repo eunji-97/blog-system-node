@@ -4,6 +4,7 @@ export interface MemberResponse {
   readonly id: number;
   readonly email: string;
   readonly nickname: string;
+  readonly profileImageUrl: string | null;
 }
 
 export function toMemberResponse(result: MemberResult): MemberResponse {
@@ -11,5 +12,6 @@ export function toMemberResponse(result: MemberResult): MemberResponse {
     id: result.id,
     email: result.email,
     nickname: result.nickname,
+    profileImageUrl: null,
   };
 }

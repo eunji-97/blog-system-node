@@ -43,6 +43,7 @@ describe('POST /api/v1/members (회원 가입 API)', () => {
       id: 1,
       email: 'blog.member@example.com',
       nickname: '블로그회원1',
+      profileImageUrl: null,
     });
     expect(JSON.stringify(response.body)).not.toContain('Password1!');
     expect(JSON.stringify(response.body)).not.toContain('passwordHash');

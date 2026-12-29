@@ -253,6 +253,7 @@ describe('회원 탈퇴 전체 무세션 E2E 흐름 (AC77–AC88)', () => {
       id: rejoinRes.body.id,
       email: 'leaving.user@example.com',
       nickname: '탈퇴할회원',
+      profileImageUrl: null,
     });
   });
 });

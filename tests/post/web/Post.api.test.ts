@@ -66,6 +66,7 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
         id: 1,
         authorId,
         authorNickname: '작성자하나',
+        authorProfileImageUrl: null,
         title: '첫 번째 게시글',
         content: '첫 줄\n둘째 줄',
         visibility: 'PUBLIC',
@@ -156,6 +157,7 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
         id: latest.id,
         authorId: authorB,
         authorNickname: '작성자비',
+        authorProfileImageUrl: null,
         title: '글3',
         content: '본문3',
         visibility: 'PUBLIC',
@@ -166,35 +168,42 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
       expect(JSON.stringify(detailRes.body)).not.toContain('b@example.com');
       expect(JSON.stringify(detailRes.body)).not.toContain('passwordHash');
 
-      // 비회원 기본 페이징 목록 조회 (page=1, size=10)
+      // 비회원 기본 페이징 목록 조회 (page=0, size=20)
       const defaultListRes = await request(app).get('/api/v1/posts');
       expect(defaultListRes.status).toBe(200);
-      expect(defaultListRes.body.page).toBe(1);
-      expect(defaultListRes.body.size).toBe(10);
+      expect(defaultListRes.body.page).toBe(0);
+      expect(defaultListRes.body.size).toBe(20);
       expect(defaultListRes.body.totalElements).toBe(3);
       expect(defaultListRes.body.totalPages).toBe(1);
-      const defaultItems = defaultListRes.body.items as { id: number }[];
+      expect(defaultListRes.body.hasNext).toBe(false);
+      const defaultItems = defaultListRes.body.items as {
+        id: number;
+        authorProfileImageUrl: string | null;
+      }[];
       expect(defaultItems.map((item) => item.id)).toEqual([3, 2, 1]);
+      expect(defaultItems[0]?.authorProfileImageUrl).toBeNull();
       expect('content' in (defaultItems[0] ?? {})).toBe(false);
       expect(defaultListRes.headers['set-cookie']).toBeUndefined();
       expect(JSON.stringify(defaultListRes.body)).not.toContain('a@example.com');
       expect(JSON.stringify(defaultListRes.body)).not.toContain('passwordHash');
 
       // 지정 페이징 및 범위 초과 빈 페이지
-      const page1Res = await request(app).get('/api/v1/posts?page=1&size=2');
-      expect(page1Res.status).toBe(200);
-      const page1Items = page1Res.body.items as { id: number }[];
-      expect(page1Items.map((item) => item.id)).toEqual([3, 2]);
-      expect(page1Res.body.totalPages).toBe(2);
+      const page0Res = await request(app).get('/api/v1/posts?page=0&size=2');
+      expect(page0Res.status).toBe(200);
+      const page0Items = page0Res.body.items as { id: number }[];
+      expect(page0Items.map((item) => item.id)).toEqual([3, 2]);
+      expect(page0Res.body.totalPages).toBe(2);
+      expect(page0Res.body.hasNext).toBe(true);
 
-      const emptyPageRes = await request(app).get('/api/v1/posts?page=3&size=2');
+      const emptyPageRes = await request(app).get('/api/v1/posts?page=2&size=2');
       expect(emptyPageRes.status).toBe(200);
       expect(emptyPageRes.body).toEqual({
         items: [],
-        page: 3,
+        page: 2,
         size: 2,
         totalElements: 3,
         totalPages: 2,
+        hasNext: false,
       });
     });
 
@@ -213,17 +222,17 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
     });
 
     it.each([
-      '?page=0',
       '?page=-1',
+      '?page=01',
       '?page=abc',
       '?page=1.5',
       '?page=',
       '?size=0',
-      '?size=51',
+      '?size=101',
       '?size=abc',
       '?size=',
-      '?page=1&page=2',
-    ])('유효하지 않은 목록 쿼리(%s)를 400 Bad Request로 거절한다 (AC55)', async (query) => {
+      '?page=0&page=1',
+    ])('유효하지 않은 목록 쿼리(%s)를 400 Bad Request로 거절한다 (AC55, AC109)', async (query) => {
       const app = buildApp();
       const res = await request(app).get(`/api/v1/posts${query}`);
       expect(res.status).toBe(400);
@@ -250,6 +259,7 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
         id: created.id,
         authorId: ownerId,
         authorNickname: '소유자1',
+        authorProfileImageUrl: null,
         title: '수정된 제목',
         content: '수정된 본문',
         visibility: 'PUBLIC',
@@ -258,6 +268,24 @@ describe('게시글 CRUD 및 작성자 인가 API (AC47–AC62)', () => {
       });
       expect(res.headers['set-cookie']).toBeUndefined();
       expect(JSON.stringify(res.body)).not.toContain('owner@example.com');
+
+      nowMs = baseTimeMs + 60_000;
+      const putRes = await request(app)
+        .put(`/api/v1/posts/${String(created.id)}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title: 'PUT 수정 제목', content: 'PUT 수정 본문', visibility: 'PRIVATE' });
+      expect(putRes.status).toBe(200);
+      expect(putRes.body).toEqual({
+        id: created.id,
+        authorId: ownerId,
+        authorNickname: '소유자1',
+        authorProfileImageUrl: null,
+        title: 'PUT 수정 제목',
+        content: 'PUT 수정 본문',
+        visibility: 'PRIVATE',
+        createdAt: '2026-12-18T01:00:00.000Z',
+        updatedAt: '2026-12-18T01:01:00.000Z',
+      });
     });
 
     it('타인의 수정 요청은 403 POST_FORBIDDEN으로 거절하고 게시글을 변경하지 않는다 (AC57)', async () => {

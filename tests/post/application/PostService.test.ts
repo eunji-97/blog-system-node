@@ -193,10 +193,11 @@ describe('PostService', () => {
       const empty = await postService.findPage();
       expect(empty).toEqual({
         items: [],
-        page: 1,
-        size: 10,
+        page: 0,
+        size: 20,
         totalElements: 0,
         totalPages: 0,
+        hasNext: false,
       });
       expect(findAllByIdsSpy).not.toHaveBeenCalled();
 
@@ -208,13 +209,14 @@ describe('PostService', () => {
       nowMs = baseTimeMs + 2000;
       await postService.create(authorB, '글3', '본문3');
 
-      const page1 = await postService.findPage(1, 2);
-      expect(page1.page).toBe(1);
-      expect(page1.size).toBe(2);
-      expect(page1.totalElements).toBe(3);
-      expect(page1.totalPages).toBe(2);
+      const page0 = await postService.findPage(0, 2);
+      expect(page0.page).toBe(0);
+      expect(page0.size).toBe(2);
+      expect(page0.totalElements).toBe(3);
+      expect(page0.totalPages).toBe(2);
+      expect(page0.hasNext).toBe(true);
       expect(
-        page1.items.map((item) => ({
+        page0.items.map((item) => ({
           id: item.id,
           authorNickname: item.authorNickname,
           visibility: item.visibility,
@@ -223,19 +225,26 @@ describe('PostService', () => {
         { id: 4, authorNickname: '작성자비', visibility: PostVisibility.PUBLIC },
         { id: 3, authorNickname: '작성자에이', visibility: PostVisibility.PUBLIC },
       ]);
-      expect('content' in (page1.items[0] ?? {})).toBe(false);
+      expect('content' in (page0.items[0] ?? {})).toBe(false);
+
+      const page1 = await postService.findPage(1, 2);
+      expect(page1.hasNext).toBe(false);
+      expect(page1.items.map((item) => item.id)).toEqual([1]);
 
       const defaultPage = await postService.findPage();
       expect(defaultPage.items).toHaveLength(3);
+      expect(defaultPage.hasNext).toBe(false);
       expect(findAllByIdsSpy).toHaveBeenLastCalledWith([authorB, authorA]);
 
-      const maxBoundaryPage = await postService.findPage(1, 50);
-      expect(maxBoundaryPage.size).toBe(50);
+      const maxBoundaryPage = await postService.findPage(0, 100);
+      expect(maxBoundaryPage.size).toBe(100);
       expect(maxBoundaryPage.totalPages).toBe(1);
+      expect(maxBoundaryPage.hasNext).toBe(false);
 
-      const minBoundaryPage = await postService.findPage(1, 1);
+      const minBoundaryPage = await postService.findPage(0, 1);
       expect(minBoundaryPage.size).toBe(1);
       expect(minBoundaryPage.totalPages).toBe(3);
+      expect(minBoundaryPage.hasNext).toBe(true);
     });
 
     it('목록·단건 조회 시 탈퇴하거나 미존재 작성자의 닉네임을 탈퇴한 회원으로 표시한다 (R45, AC87)', async () => {
@@ -266,7 +275,7 @@ describe('PostService', () => {
       const detailOrphan = await postService.findById(orphanPost.id);
       expect(detailOrphan.authorNickname).toBe('탈퇴한 회원');
 
-      const page = await postService.findPage(1, 10);
+      const page = await postService.findPage(0, 10);
       expect(page.items.map((item) => item.authorNickname)).toEqual(['탈퇴한 회원', '탈퇴한 회원']);
 
       // 탈퇴한 회원의 잔여 토큰으로 작성·수정·삭제 요청 시 MEMBER_NOT_FOUND로 차단 (AC85)
@@ -284,12 +293,11 @@ describe('PostService', () => {
     });
 
     it.each([
-      { label: 'page 0', page: 0, size: 10 },
-      { label: 'page 음수', page: -1, size: 10 },
-      { label: 'page 소수', page: 1.5, size: 10 },
-      { label: 'size 0', page: 1, size: 0 },
-      { label: 'size 51 초과', page: 1, size: 51 },
-      { label: 'size 소수', page: 1, size: 10.5 },
+      { label: 'page 음수', page: -1, size: 20 },
+      { label: 'page 소수', page: 0.5, size: 20 },
+      { label: 'size 0', page: 0, size: 0 },
+      { label: 'size 101 초과', page: 0, size: 101 },
+      { label: 'size 소수', page: 0, size: 10.5 },
     ])(
       '유효하지 않은 페이징 파라미터($label)를 INVALID_PAGINATION으로 거절한다 (AC55)',
       async ({ page, size }) => {
@@ -308,10 +316,11 @@ describe('PostService', () => {
       const emptyMine = await postService.findMyPage(authorA);
       expect(emptyMine).toEqual({
         items: [],
-        page: 1,
-        size: 10,
+        page: 0,
+        size: 20,
         totalElements: 0,
         totalPages: 0,
+        hasNext: false,
       });
 
       await postService.create(authorA, 'A 공개1', '본문', PostVisibility.PUBLIC);
@@ -322,13 +331,14 @@ describe('PostService', () => {
       nowMs = baseTimeMs + 3000;
       await postService.create(authorA, 'A 비공개2', '비밀2', PostVisibility.PRIVATE);
 
-      const allMinePage1 = await postService.findMyPage(authorA, 1, 2);
-      expect(allMinePage1.page).toBe(1);
-      expect(allMinePage1.size).toBe(2);
-      expect(allMinePage1.totalElements).toBe(3);
-      expect(allMinePage1.totalPages).toBe(2);
+      const allMinePage0 = await postService.findMyPage(authorA, 0, 2);
+      expect(allMinePage0.page).toBe(0);
+      expect(allMinePage0.size).toBe(2);
+      expect(allMinePage0.totalElements).toBe(3);
+      expect(allMinePage0.totalPages).toBe(2);
+      expect(allMinePage0.hasNext).toBe(true);
       expect(
-        allMinePage1.items.map((item) => ({
+        allMinePage0.items.map((item) => ({
           id: item.id,
           authorNickname: item.authorNickname,
           visibility: item.visibility,
@@ -337,37 +347,44 @@ describe('PostService', () => {
         { id: 4, authorNickname: '내글회원1', visibility: PostVisibility.PRIVATE },
         { id: 2, authorNickname: '내글회원1', visibility: PostVisibility.PRIVATE },
       ]);
-      expect('content' in (allMinePage1.items[0] ?? {})).toBe(false);
+      expect('content' in (allMinePage0.items[0] ?? {})).toBe(false);
+
+      const allMinePage1 = await postService.findMyPage(authorA, 1, 2);
+      expect(allMinePage1.hasNext).toBe(false);
+      expect(allMinePage1.items.map((item) => item.id)).toEqual([1]);
 
       const defaultMine = await postService.findMyPage(authorA);
       expect(defaultMine.items).toHaveLength(3);
-      expect(defaultMine.page).toBe(1);
-      expect(defaultMine.size).toBe(10);
+      expect(defaultMine.page).toBe(0);
+      expect(defaultMine.size).toBe(20);
+      expect(defaultMine.hasNext).toBe(false);
 
-      const publicMine = await postService.findMyPage(authorA, 1, 10, PostVisibility.PUBLIC);
+      const publicMine = await postService.findMyPage(authorA, 0, 10, PostVisibility.PUBLIC);
       expect(publicMine.totalElements).toBe(1);
+      expect(publicMine.hasNext).toBe(false);
       expect(publicMine.items.map((item) => item.id)).toEqual([1]);
 
-      const privateMine = await postService.findMyPage(authorA, 1, 10, PostVisibility.PRIVATE);
+      const privateMine = await postService.findMyPage(authorA, 0, 10, PostVisibility.PRIVATE);
       expect(privateMine.totalElements).toBe(2);
+      expect(privateMine.hasNext).toBe(false);
       expect(privateMine.items.map((item) => item.id)).toEqual([4, 2]);
     });
 
     it('잘못된 페이징·visibility·미존재 및 탈퇴 회원의 findMyPage 요청을 거절한다 (AC96, AC97)', async () => {
       const authorId = await saveMember('myerr@example.com', '내글오류회원');
 
-      await expect(postService.findMyPage(authorId, 0, 10)).rejects.toMatchObject({
+      await expect(postService.findMyPage(authorId, -1, 20)).rejects.toMatchObject({
         errorCode: PostErrorCode.INVALID_PAGINATION,
       });
-      await expect(postService.findMyPage(authorId, 1, 51)).rejects.toMatchObject({
+      await expect(postService.findMyPage(authorId, 0, 101)).rejects.toMatchObject({
         errorCode: PostErrorCode.INVALID_PAGINATION,
       });
       await expect(
-        postService.findMyPage(authorId, 1, 10, 'SECRET' as unknown as PostVisibility),
+        postService.findMyPage(authorId, 0, 10, 'SECRET' as unknown as PostVisibility),
       ).rejects.toMatchObject({
         errorCode: PostErrorCode.INVALID_POST_VISIBILITY,
       });
-      await expect(postService.findMyPage(999, 1, 10)).rejects.toMatchObject({
+      await expect(postService.findMyPage(999, 0, 10)).rejects.toMatchObject({
         errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
       });
 
@@ -378,7 +395,7 @@ describe('PostService', () => {
       member.withdraw(new Date(baseTimeMs + 5_000));
       await memberRepository.save(member);
 
-      await expect(postService.findMyPage(authorId, 1, 10)).rejects.toMatchObject({
+      await expect(postService.findMyPage(authorId, 0, 10)).rejects.toMatchObject({
         errorCode: MemberErrorCode.MEMBER_NOT_FOUND,
       });
     });
@@ -542,10 +559,10 @@ describe('PostService', () => {
       expect(runInTransactionSpy).toHaveBeenCalledTimes(1);
       expect(publishSpy).toHaveBeenCalledWith({ postId: post1.id });
       expect(
-        (await commentRepository.findPageByPostId(post1.id, { page: 1, size: 10 })).totalElements,
+        (await commentRepository.findPageByPostId(post1.id, { page: 0, size: 10 })).totalElements,
       ).toBe(0);
       expect(
-        (await commentRepository.findPageByPostId(post2.id, { page: 1, size: 10 })).totalElements,
+        (await commentRepository.findPageByPostId(post2.id, { page: 0, size: 10 })).totalElements,
       ).toBe(1);
     });
   });

@@ -33,7 +33,7 @@ export const POST_ERROR_DEFAULT_MESSAGES: Readonly<Record<PostErrorCode, string>
   [PostErrorCode.INVALID_POST_VISIBILITY]: '게시글 공개 범위는 PUBLIC 또는 PRIVATE이어야 합니다.',
   [PostErrorCode.INVALID_AUTHOR_ID]: '작성자 식별자는 1 이상의 정수이어야 합니다.',
   [PostErrorCode.INVALID_PAGINATION]:
-    '페이지 번호는 1 이상, 페이지 크기는 1 이상 50 이하의 정수이어야 합니다.',
+    '페이지 번호는 0 이상, 페이지 크기는 1 이상 100 이하의 정수이어야 합니다.',
   [PostErrorCode.POST_NOT_FOUND]: '게시글을 찾을 수 없습니다.',
   [PostErrorCode.POST_FORBIDDEN]: '게시글을 수정하거나 삭제할 권한이 없습니다.',
 };

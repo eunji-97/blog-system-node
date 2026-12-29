@@ -110,12 +110,12 @@ describe('PrismaCommentRepository (MySQL integration)', () => {
       Comment.create(post2Id, authorB, CommentContent.create('다른 글 댓글'), t1),
     );
 
-    const page1 = await commentRepository.findPageByPostId(post1Id, { page: 1, size: 2 });
-    expect(page1.totalElements).toBe(3);
-    expect(page1.items.map((item) => item.id)).toEqual([c1.id, c2.id]);
+    const page0 = await commentRepository.findPageByPostId(post1Id, { page: 0, size: 2 });
+    expect(page0.totalElements).toBe(3);
+    expect(page0.items.map((item) => item.id)).toEqual([c1.id, c2.id]);
 
-    const page2 = await commentRepository.findPageByPostId(post1Id, { page: 2, size: 2 });
-    expect(page2.items.map((item) => item.id)).toEqual([c3.id]);
+    const page1 = await commentRepository.findPageByPostId(post1Id, { page: 1, size: 2 });
+    expect(page1.items.map((item) => item.id)).toEqual([c3.id]);
 
     // 무-FK 환경에서 PostService.delete() 트랜잭션 + CommentDeletionEventListener로 연쇄 삭제 검증
     const postService = new PostService(
@@ -129,7 +129,7 @@ describe('PrismaCommentRepository (MySQL integration)', () => {
 
     expect(await postRepository.findById(post1Id)).toBeNull();
     expect(
-      (await commentRepository.findPageByPostId(post1Id, { page: 1, size: 10 })).totalElements,
+      (await commentRepository.findPageByPostId(post1Id, { page: 0, size: 10 })).totalElements,
     ).toBe(0);
     expect(otherPostComment.id).not.toBeNull();
     if (otherPostComment.id !== null) {

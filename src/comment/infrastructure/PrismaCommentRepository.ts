@@ -66,7 +66,7 @@ export class PrismaCommentRepository implements CommentRepository {
     const records = await client.commentRecord.findMany({
       where: { postId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      skip: (query.page - 1) * query.size,
+      skip: query.page * query.size,
       take: query.size,
     });
     const totalElements = await client.commentRecord.count({ where: { postId } });

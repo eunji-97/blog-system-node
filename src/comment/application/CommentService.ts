@@ -41,11 +41,11 @@ function validatePagination(page: number, size: number): void {
 }
 
 export class CommentService {
-  public static readonly DEFAULT_PAGE = 1;
-  public static readonly MIN_PAGE = 1;
-  public static readonly DEFAULT_SIZE = 10;
+  public static readonly DEFAULT_PAGE = 0;
+  public static readonly MIN_PAGE = 0;
+  public static readonly DEFAULT_SIZE = 20;
   public static readonly MIN_SIZE = 1;
-  public static readonly MAX_SIZE = 50;
+  public static readonly MAX_SIZE = 100;
 
   private readonly commentRepository: CommentRepository;
   private readonly postRepository: PostRepository;
@@ -92,6 +92,7 @@ export class CommentService {
 
     const repositoryPage = await this.commentRepository.findPageByPostId(postId, { page, size });
     const totalPages = Math.ceil(repositoryPage.totalElements / size);
+    const hasNext = page + 1 < totalPages;
     if (repositoryPage.items.length === 0) {
       return {
         items: [],
@@ -99,6 +100,7 @@ export class CommentService {
         size,
         totalElements: repositoryPage.totalElements,
         totalPages,
+        hasNext,
       };
     }
 
@@ -122,6 +124,7 @@ export class CommentService {
       size,
       totalElements: repositoryPage.totalElements,
       totalPages,
+      hasNext,
     };
   }
 

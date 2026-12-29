@@ -187,11 +187,12 @@ describe('게시글 공개 범위 및 내 게시글 목록 API (AC89–AC104)', 
       expect((myPublicRes.body.items as { id: number }[]).map((item) => item.id)).toEqual([p1.id]);
 
       const myPrivateRes = await request(app)
-        .get('/api/v1/posts/me?visibility=PRIVATE&page=1&size=1')
+        .get('/api/v1/posts/me?visibility=PRIVATE&page=0&size=1')
         .set('Authorization', `Bearer ${tokenA}`);
       expect(myPrivateRes.status).toBe(200);
       expect(myPrivateRes.body.totalElements).toBe(2);
       expect(myPrivateRes.body.totalPages).toBe(2);
+      expect(myPrivateRes.body.hasNext).toBe(true);
       expect((myPrivateRes.body.items as { id: number }[]).map((item) => item.id)).toEqual([p4.id]);
     });
 
@@ -200,8 +201,8 @@ describe('게시글 공개 범위 및 내 게시글 목록 API (AC89–AC104)', 
       '?visibility=public',
       '?visibility=',
       '?visibility=PUBLIC&visibility=PRIVATE',
-      '?page=0',
-      '?size=51',
+      '?page=-1',
+      '?size=101',
     ])(
       'GET /api/v1/posts/me의 잘못된 쿼리(%s)를 400 Bad Request로 거절한다 (AC96)',
       async (query) => {

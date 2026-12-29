@@ -73,6 +73,7 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
       id: 1,
       email: 'e2e.member@example.com',
       nickname: '통합테스트1',
+      profileImageUrl: null,
     });
     expect(JSON.stringify(registerRes.body)).not.toContain(rawPassword);
     expect(JSON.stringify(registerRes.body)).not.toContain('passwordHash');
@@ -127,6 +128,7 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
       id: 1,
       email: 'e2e.member@example.com',
       nickname: '통합테스트1',
+      profileImageUrl: null,
     });
     expect(JSON.stringify(meRes.body)).not.toContain(rawPassword);
     expect(JSON.stringify(meRes.body)).not.toContain('passwordHash');
@@ -187,6 +189,7 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
       id: 1,
       email: 'lifecycle@example.com',
       nickname: '수명주기1',
+      profileImageUrl: null,
     });
     expect(firstMeRes.headers['set-cookie']).toBeUndefined();
 
@@ -374,6 +377,7 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
       id: 1,
       email: 'multidevice@example.com',
       nickname: '변경된닉네임1',
+      profileImageUrl: null,
     });
     expect(updateNicknameRes.headers['set-cookie']).toBeUndefined();
     expect(JSON.stringify(updateNicknameRes.body)).not.toContain(initialRawPassword);
@@ -396,6 +400,7 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
       id: 1,
       email: 'multidevice@example.com',
       nickname: '변경된닉네임1',
+      profileImageUrl: null,
     });
     expect(meAfterNicknameRes.headers['set-cookie']).toBeUndefined();
     expect(JSON.stringify(meAfterNicknameRes.body)).not.toContain(initialRawPassword);
@@ -504,6 +509,7 @@ describe('회원 가입 → 로그인 → 내 정보 조회 → 리프레시 토
       id: 1,
       email: 'multidevice@example.com',
       nickname: '변경된닉네임1',
+      profileImageUrl: null,
     });
     expect(finalMeRes.headers['set-cookie']).toBeUndefined();
     expect(JSON.stringify(finalMeRes.body)).not.toContain(newRawPassword);

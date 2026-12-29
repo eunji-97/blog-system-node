@@ -16,6 +16,7 @@ export interface CommentPageResponse {
   readonly size: number;
   readonly totalElements: number;
   readonly totalPages: number;
+  readonly hasNext: boolean;
 }
 
 export function toCommentItemResponse(result: CommentItemResult): CommentItemResponse {
@@ -37,5 +38,6 @@ export function toCommentPageResponse(result: CommentPageResult): CommentPageRes
     size: result.size,
     totalElements: result.totalElements,
     totalPages: result.totalPages,
+    hasNext: result.hasNext,
   };
 }

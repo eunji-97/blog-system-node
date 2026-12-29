@@ -132,24 +132,24 @@ describe('PrismaPostRepository (MySQL integration)', () => {
       ),
     );
 
-    const firstPublicPage = await postRepository.findPublicPage({ page: 1, size: 2 });
+    const firstPublicPage = await postRepository.findPublicPage({ page: 0, size: 2 });
     expect(firstPublicPage.totalElements).toBe(3);
     expect(firstPublicPage.items.map((item) => item.id)).toEqual([p4.id, p3.id]);
 
-    const secondPublicPage = await postRepository.findPublicPage({ page: 2, size: 2 });
+    const secondPublicPage = await postRepository.findPublicPage({ page: 1, size: 2 });
     expect(secondPublicPage.totalElements).toBe(3);
     expect(secondPublicPage.items.map((item) => item.id)).toEqual([p1.id]);
 
-    const beyondPublicPage = await postRepository.findPublicPage({ page: 3, size: 2 });
+    const beyondPublicPage = await postRepository.findPublicPage({ page: 2, size: 2 });
     expect(beyondPublicPage.totalElements).toBe(3);
     expect(beyondPublicPage.items).toEqual([]);
 
-    const authorAAll = await postRepository.findPageByAuthorId(authorA, { page: 1, size: 2 });
+    const authorAAll = await postRepository.findPageByAuthorId(authorA, { page: 0, size: 2 });
     expect(authorAAll.totalElements).toBe(3);
     expect(authorAAll.items.map((item) => item.id)).toEqual([p3.id, p2Private.id]);
 
     const authorAPublic = await postRepository.findPageByAuthorId(authorA, {
-      page: 1,
+      page: 0,
       size: 10,
       visibility: PostVisibility.PUBLIC,
     });
@@ -157,7 +157,7 @@ describe('PrismaPostRepository (MySQL integration)', () => {
     expect(authorAPublic.items.map((item) => item.id)).toEqual([p3.id, p1.id]);
 
     const authorAPrivate = await postRepository.findPageByAuthorId(authorA, {
-      page: 1,
+      page: 0,
       size: 10,
       visibility: PostVisibility.PRIVATE,
     });
@@ -165,7 +165,7 @@ describe('PrismaPostRepository (MySQL integration)', () => {
     expect(authorAPrivate.items.map((item) => item.id)).toEqual([p2Private.id]);
 
     const authorBPrivate = await postRepository.findPageByAuthorId(authorB, {
-      page: 1,
+      page: 0,
       size: 10,
       visibility: PostVisibility.PRIVATE,
     });

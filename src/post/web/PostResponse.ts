@@ -9,6 +9,7 @@ export interface PostDetailResponse {
   readonly id: number;
   readonly authorId: number;
   readonly authorNickname: string;
+  readonly authorProfileImageUrl: string | null;
   readonly title: string;
   readonly content: string;
   readonly visibility: PostVisibility;
@@ -20,6 +21,7 @@ export interface PostSummaryResponse {
   readonly id: number;
   readonly authorId: number;
   readonly authorNickname: string;
+  readonly authorProfileImageUrl: string | null;
   readonly title: string;
   readonly visibility: PostVisibility;
   readonly createdAt: string;
@@ -32,6 +34,7 @@ export interface PostPageResponse {
   readonly size: number;
   readonly totalElements: number;
   readonly totalPages: number;
+  readonly hasNext: boolean;
 }
 
 export function toPostDetailResponse(result: PostDetailResult): PostDetailResponse {
@@ -39,6 +42,7 @@ export function toPostDetailResponse(result: PostDetailResult): PostDetailRespon
     id: result.id,
     authorId: result.authorId,
     authorNickname: result.authorNickname,
+    authorProfileImageUrl: null,
     title: result.title,
     content: result.content,
     visibility: result.visibility,
@@ -52,6 +56,7 @@ export function toPostSummaryResponse(result: PostSummaryResult): PostSummaryRes
     id: result.id,
     authorId: result.authorId,
     authorNickname: result.authorNickname,
+    authorProfileImageUrl: null,
     title: result.title,
     visibility: result.visibility,
     createdAt: result.createdAt.toISOString(),
@@ -66,5 +71,6 @@ export function toPostPageResponse(result: PostPageResult): PostPageResponse {
     size: result.size,
     totalElements: result.totalElements,
     totalPages: result.totalPages,
+    hasNext: result.hasNext,
   };
 }

@@ -53,6 +53,7 @@ describe('GET /api/v1/members/me (내 정보 조회 API)', () => {
       id: 1,
       email: 'me@example.com',
       nickname: '내정보회원1',
+      profileImageUrl: null,
     });
     expect(JSON.stringify(response.body)).not.toContain('Password1!');
     expect(JSON.stringify(response.body)).not.toContain('passwordHash');

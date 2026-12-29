@@ -151,10 +151,11 @@ describe('CommentService', () => {
       const empty = await commentService.findPageByPostId(postId);
       expect(empty).toEqual({
         items: [],
-        page: 1,
-        size: 10,
+        page: 0,
+        size: 20,
         totalElements: 0,
         totalPages: 0,
+        hasNext: false,
       });
       expect(findAllByIdsSpy).not.toHaveBeenCalled();
 
@@ -164,27 +165,35 @@ describe('CommentService', () => {
       nowMs = baseTimeMs + 2000;
       await commentService.create(authorA, postId, '셋째 댓글');
 
-      const page1 = await commentService.findPageByPostId(postId, 1, 2);
-      expect(page1.page).toBe(1);
-      expect(page1.size).toBe(2);
-      expect(page1.totalElements).toBe(3);
-      expect(page1.totalPages).toBe(2);
+      const page0 = await commentService.findPageByPostId(postId, 0, 2);
+      expect(page0.page).toBe(0);
+      expect(page0.size).toBe(2);
+      expect(page0.totalElements).toBe(3);
+      expect(page0.totalPages).toBe(2);
+      expect(page0.hasNext).toBe(true);
       expect(
-        page1.items.map((item) => ({ id: item.id, authorNickname: item.authorNickname })),
+        page0.items.map((item) => ({ id: item.id, authorNickname: item.authorNickname })),
       ).toEqual([
         { id: 1, authorNickname: '작성자에이' },
         { id: 2, authorNickname: '작성자비' },
       ]);
 
+      const page1 = await commentService.findPageByPostId(postId, 1, 2);
+      expect(page1.hasNext).toBe(false);
+      expect(page1.items.map((item) => item.id)).toEqual([3]);
+
       const defaultPage = await commentService.findPageByPostId(postId);
       expect(defaultPage.items).toHaveLength(3);
+      expect(defaultPage.hasNext).toBe(false);
       expect(findAllByIdsSpy).toHaveBeenLastCalledWith([authorA, authorB]);
 
-      const maxBoundary = await commentService.findPageByPostId(postId, 1, 50);
-      expect(maxBoundary.size).toBe(50);
+      const maxBoundary = await commentService.findPageByPostId(postId, 0, 100);
+      expect(maxBoundary.size).toBe(100);
+      expect(maxBoundary.hasNext).toBe(false);
 
-      const minBoundary = await commentService.findPageByPostId(postId, 1, 1);
+      const minBoundary = await commentService.findPageByPostId(postId, 0, 1);
       expect(minBoundary.totalPages).toBe(3);
+      expect(minBoundary.hasNext).toBe(true);
     });
 
     it('미존재 게시글은 POST_NOT_FOUND, 잘못된 postId는 INVALID_POST_ID로 거절하고 탈퇴·미존재 댓글 작성자는 탈퇴한 회원으로 표시한다 (AC69, AC70, AC87)', async () => {
@@ -241,7 +250,7 @@ describe('CommentService', () => {
       const privatePostId = await savePost(ownerId, '비공개 게시글', PostVisibility.PRIVATE);
       await commentService.create(ownerId, privatePostId, '비공개 본인 댓글');
 
-      const ownerPage = await commentService.findPageByPostId(privatePostId, 1, 10, ownerId);
+      const ownerPage = await commentService.findPageByPostId(privatePostId, 0, 10, ownerId);
       expect(ownerPage.totalElements).toBe(1);
       expect(ownerPage.items[0]?.content).toBe('비공개 본인 댓글');
 
@@ -249,7 +258,7 @@ describe('CommentService', () => {
         errorCode: PostErrorCode.POST_NOT_FOUND,
       });
       await expect(
-        commentService.findPageByPostId(privatePostId, 1, 10, otherId),
+        commentService.findPageByPostId(privatePostId, 0, 10, otherId),
       ).rejects.toMatchObject({
         errorCode: PostErrorCode.POST_NOT_FOUND,
       });
@@ -262,19 +271,18 @@ describe('CommentService', () => {
       await memberRepository.save(owner);
 
       await expect(
-        commentService.findPageByPostId(privatePostId, 1, 10, ownerId),
+        commentService.findPageByPostId(privatePostId, 0, 10, ownerId),
       ).rejects.toMatchObject({
         errorCode: PostErrorCode.POST_NOT_FOUND,
       });
     });
 
     it.each([
-      { label: 'page 0', page: 0, size: 10 },
-      { label: 'page 음수', page: -1, size: 10 },
-      { label: 'page 소수', page: 1.5, size: 10 },
-      { label: 'size 0', page: 1, size: 0 },
-      { label: 'size 51 초과', page: 1, size: 51 },
-      { label: 'size 소수', page: 1, size: 2.5 },
+      { label: 'page 음수', page: -1, size: 20 },
+      { label: 'page 소수', page: 0.5, size: 20 },
+      { label: 'size 0', page: 0, size: 0 },
+      { label: 'size 101 초과', page: 0, size: 101 },
+      { label: 'size 소수', page: 0, size: 2.5 },
     ])(
       '유효하지 않은 페이징 파라미터($label)를 INVALID_PAGINATION으로 거절한다 (AC70)',
       async ({ page, size }) => {

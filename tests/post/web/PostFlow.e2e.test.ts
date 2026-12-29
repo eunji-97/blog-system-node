@@ -117,10 +117,11 @@ describe('회원 가입·로그인 → 게시글 작성 → 공개 조회 → �
     expect(guestDetailRes.body.authorNickname).toBe('작성자에이');
     expect(guestDetailRes.headers['set-cookie']).toBeUndefined();
 
-    const guestListRes = await request(app).get('/api/v1/posts?page=1&size=10');
+    const guestListRes = await request(app).get('/api/v1/posts?page=0&size=10');
     expect(guestListRes.status).toBe(200);
     expect(guestListRes.body.totalElements).toBe(2);
     expect(guestListRes.body.totalPages).toBe(1);
+    expect(guestListRes.body.hasNext).toBe(false);
     const guestItems = guestListRes.body.items as { id: number; authorNickname: string }[];
     expect(guestItems.map((item) => item.id)).toEqual([post2Id, post1Id]);
     expect('content' in (guestItems[0] ?? {})).toBe(false);
@@ -168,6 +169,7 @@ describe('회원 가입·로그인 → 게시글 작성 → 공개 조회 → �
       id: post1Id,
       authorId: regA.body.id,
       authorNickname: '새닉네임에이',
+      authorProfileImageUrl: null,
       title: '수정 완료 제목',
       content: '수정 완료 본문',
       visibility: 'PUBLIC',

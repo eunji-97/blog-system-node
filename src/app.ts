@@ -10,6 +10,7 @@ import { createAuthRouter } from './auth/web/authRouter.js';
 import { type CommentService } from './comment/application/CommentService.js';
 import { CommentController } from './comment/web/CommentController.js';
 import { createCommentRouter } from './comment/web/commentRouter.js';
+import { createCorsMiddleware } from './common/web/corsMiddleware.js';
 import { createErrorHandler, type ErrorLogger } from './common/web/errorHandler.js';
 import { type MemberService } from './member/application/MemberService.js';
 import { MemberController } from './member/web/MemberController.js';
@@ -20,6 +21,7 @@ import { createPostRouter } from './post/web/postRouter.js';
 
 export interface CreateAppOptions {
   readonly logger?: ErrorLogger;
+  readonly corsAllowedOrigins?: readonly string[];
   readonly memberService?: MemberService;
   readonly authService?: AuthService;
   readonly postService?: PostService;
@@ -31,6 +33,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  app.use(createCorsMiddleware(options.corsAllowedOrigins));
   app.use(express.json());
 
   app.get('/health', (_req: Request, res: Response) => {

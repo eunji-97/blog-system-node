@@ -5,6 +5,7 @@ import { PostTitle } from '../domain/PostTitle.js';
 import { PostVisibility } from '../domain/PostVisibility.js';
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
+const NON_NEGATIVE_INTEGER_PATTERN = /^(0|[1-9]\d*)$/;
 
 const postTitleSchema = z.string({ error: '게시글 제목은 비어 있을 수 없습니다.' }).refine(
   (value) => {
@@ -44,17 +45,17 @@ export type PostIdParam = z.infer<typeof postIdParamSchema>;
 
 export const listPostsQuerySchema = z.object({
   page: z
-    .string({ error: '페이지 번호는 1 이상의 정수이어야 합니다.' })
-    .regex(POSITIVE_INTEGER_PATTERN, '페이지 번호는 1 이상의 정수이어야 합니다.')
+    .string({ error: '페이지 번호는 0 이상의 정수이어야 합니다.' })
+    .regex(NON_NEGATIVE_INTEGER_PATTERN, '페이지 번호는 0 이상의 정수이어야 합니다.')
     .transform((value) => Number(value))
     .refine((value) => Number.isSafeInteger(value), {
-      error: '페이지 번호는 1 이상의 정수이어야 합니다.',
+      error: '페이지 번호는 0 이상의 정수이어야 합니다.',
     })
     .optional()
     .transform((value) => value ?? PostService.DEFAULT_PAGE),
   size: z
-    .string({ error: '페이지 크기는 1 이상 50 이하의 정수이어야 합니다.' })
-    .regex(POSITIVE_INTEGER_PATTERN, '페이지 크기는 1 이상 50 이하의 정수이어야 합니다.')
+    .string({ error: '페이지 크기는 1 이상 100 이하의 정수이어야 합니다.' })
+    .regex(POSITIVE_INTEGER_PATTERN, '페이지 크기는 1 이상 100 이하의 정수이어야 합니다.')
     .transform((value) => Number(value))
     .refine(
       (value) =>
@@ -62,7 +63,7 @@ export const listPostsQuerySchema = z.object({
         value >= PostService.MIN_SIZE &&
         value <= PostService.MAX_SIZE,
       {
-        error: '페이지 크기는 1 이상 50 이하의 정수이어야 합니다.',
+        error: '페이지 크기는 1 이상 100 이하의 정수이어야 합니다.',
       },
     )
     .optional()

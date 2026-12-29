@@ -182,7 +182,7 @@ describe('Comment', () => {
       '댓글 식별자는 1 이상의 정수이어야 합니다.',
     );
     expect(COMMENT_ERROR_DEFAULT_MESSAGES[CommentErrorCode.INVALID_PAGINATION]).toBe(
-      '페이지 번호는 1 이상, 페이지 크기는 1 이상 50 이하의 정수이어야 합니다.',
+      '페이지 번호는 0 이상, 페이지 크기는 1 이상 100 이하의 정수이어야 합니다.',
     );
     expect(COMMENT_ERROR_DEFAULT_MESSAGES[CommentErrorCode.COMMENT_NOT_FOUND]).toBe(
       '댓글을 찾을 수 없습니다.',

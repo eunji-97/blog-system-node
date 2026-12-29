@@ -11,6 +11,7 @@ export function createPostRouter(
   if (authenticateJwt !== undefined) {
     router.get('/me', authenticateJwt, postController.listMine);
     router.post('/', authenticateJwt, postController.create);
+    router.put('/:postId', authenticateJwt, postController.update);
     router.patch('/:postId', authenticateJwt, postController.update);
     router.delete('/:postId', authenticateJwt, postController.delete);
   }

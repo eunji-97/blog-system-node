@@ -184,10 +184,11 @@ describe('댓글 CRUD 및 연쇄 삭제 API (AC63–AC76)', () => {
 
       const defaultRes = await request(app).get(`/api/v1/posts/${String(post1.id)}/comments`);
       expect(defaultRes.status).toBe(200);
-      expect(defaultRes.body.page).toBe(1);
-      expect(defaultRes.body.size).toBe(10);
+      expect(defaultRes.body.page).toBe(0);
+      expect(defaultRes.body.size).toBe(20);
       expect(defaultRes.body.totalElements).toBe(3);
       expect(defaultRes.body.totalPages).toBe(1);
+      expect(defaultRes.body.hasNext).toBe(false);
       const defaultItems = defaultRes.body.items as { id: number; content: string }[];
       expect(defaultItems.map((item) => item.id)).toEqual([1, 2, 3]);
       expect(defaultItems[0]?.content).toBe('첫 댓글');
@@ -195,19 +196,21 @@ describe('댓글 CRUD 및 연쇄 삭제 API (AC63–AC76)', () => {
       expect(JSON.stringify(defaultRes.body)).not.toContain('a@example.com');
       expect(JSON.stringify(defaultRes.body)).not.toContain('passwordHash');
 
-      const page1Res = await request(app).get(
-        `/api/v1/posts/${String(post1.id)}/comments?page=1&size=2`,
+      const page0Res = await request(app).get(
+        `/api/v1/posts/${String(post1.id)}/comments?page=0&size=2`,
       );
-      expect(page1Res.status).toBe(200);
-      const page1Items = page1Res.body.items as { id: number }[];
-      expect(page1Items.map((item) => item.id)).toEqual([1, 2]);
-      expect(page1Res.body.totalPages).toBe(2);
+      expect(page0Res.status).toBe(200);
+      const page0Items = page0Res.body.items as { id: number }[];
+      expect(page0Items.map((item) => item.id)).toEqual([1, 2]);
+      expect(page0Res.body.totalPages).toBe(2);
+      expect(page0Res.body.hasNext).toBe(true);
 
       const emptyPageRes = await request(app).get(
-        `/api/v1/posts/${String(post1.id)}/comments?page=3&size=2`,
+        `/api/v1/posts/${String(post1.id)}/comments?page=2&size=2`,
       );
       expect(emptyPageRes.status).toBe(200);
       expect(emptyPageRes.body.items).toEqual([]);
+      expect(emptyPageRes.body.hasNext).toBe(false);
     });
 
     it('미존재 게시글은 404 POST_NOT_FOUND, 잘못된 postId·페이징 쿼리는 400으로 거절한다 (AC69, AC70)', async () => {
@@ -223,12 +226,12 @@ describe('댓글 CRUD 및 연쇄 삭제 API (AC63–AC76)', () => {
       expect(badPostIdRes.status).toBe(400);
 
       for (const query of [
-        '?page=0',
         '?page=-1',
+        '?page=01',
         '?page=abc',
         '?size=0',
-        '?size=51',
-        '?page=1&page=2',
+        '?size=101',
+        '?page=0&page=1',
       ]) {
         const res = await request(app).get(`/api/v1/posts/${String(post.id)}/comments${query}`);
         expect(res.status).toBe(400);

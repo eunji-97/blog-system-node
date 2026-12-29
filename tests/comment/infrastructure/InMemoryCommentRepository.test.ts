@@ -37,15 +37,15 @@ describe('InMemoryCommentRepository', () => {
     await repository.save(Comment.create(20, 1, CommentContent.create('다른 글 댓글'), t1));
     await repository.save(Comment.create(10, 1, CommentContent.create('댓글3'), t2));
 
+    const page0 = await repository.findPageByPostId(10, { page: 0, size: 2 });
+    expect(page0.totalElements).toBe(3);
+    expect(page0.items.map((item) => item.id)).toEqual([1, 2]);
+
     const page1 = await repository.findPageByPostId(10, { page: 1, size: 2 });
     expect(page1.totalElements).toBe(3);
-    expect(page1.items.map((item) => item.id)).toEqual([1, 2]);
+    expect(page1.items.map((item) => item.id)).toEqual([4]);
 
-    const page2 = await repository.findPageByPostId(10, { page: 2, size: 2 });
-    expect(page2.totalElements).toBe(3);
-    expect(page2.items.map((item) => item.id)).toEqual([4]);
-
-    const emptyPage = await repository.findPageByPostId(10, { page: 3, size: 2 });
+    const emptyPage = await repository.findPageByPostId(10, { page: 2, size: 2 });
     expect(emptyPage.items).toEqual([]);
   });
 
@@ -60,7 +60,7 @@ describe('InMemoryCommentRepository', () => {
 
     expect(await repository.deleteAllByPostId(10)).toBe(1);
     expect(await repository.deleteAllByPostId(10)).toBe(0);
-    expect((await repository.findPageByPostId(20, { page: 1, size: 10 })).totalElements).toBe(1);
+    expect((await repository.findPageByPostId(20, { page: 0, size: 10 })).totalElements).toBe(1);
 
     repository.clear();
     const afterClear = await repository.save(

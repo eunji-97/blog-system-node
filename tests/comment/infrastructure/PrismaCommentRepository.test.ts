@@ -88,7 +88,7 @@ describe('PrismaCommentRepository (unit)', () => {
     commentRecord.count.mockResolvedValueOnce(11);
 
     const repository = new PrismaCommentRepository(prisma);
-    const page = await repository.findPageByPostId(10, { page: 2, size: 10 });
+    const page = await repository.findPageByPostId(10, { page: 1, size: 10 });
 
     expect(commentRecord.findMany).toHaveBeenCalledWith({
       where: { postId: 10 },

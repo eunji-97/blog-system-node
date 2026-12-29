@@ -28,6 +28,7 @@ export interface PostPageResult {
   readonly size: number;
   readonly totalElements: number;
   readonly totalPages: number;
+  readonly hasNext: boolean;
 }
 
 function requirePersistedPostId(post: Post): number {

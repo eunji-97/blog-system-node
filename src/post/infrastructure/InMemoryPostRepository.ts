@@ -27,7 +27,7 @@ function paginatePosts(posts: Post[], query: PostPageQuery): PostRepositoryPage 
     return (second.id ?? 0) - (first.id ?? 0);
   });
 
-  const start = (query.page - 1) * query.size;
+  const start = query.page * query.size;
   const items = sorted
     .slice(start, start + query.size)
     .map((post) => clonePost(post.id ?? 0, post));

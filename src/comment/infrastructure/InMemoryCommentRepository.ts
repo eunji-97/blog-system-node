@@ -46,7 +46,7 @@ export class InMemoryCommentRepository implements CommentRepository {
         return (first.id ?? 0) - (second.id ?? 0);
       });
 
-    const start = (query.page - 1) * query.size;
+    const start = query.page * query.size;
     const items = filtered
       .slice(start, start + query.size)
       .map((comment) => cloneComment(comment.id ?? 0, comment));

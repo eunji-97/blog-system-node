@@ -71,7 +71,7 @@ export class PrismaPostRepository implements PostRepository {
     const records = await client.postRecord.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: (query.page - 1) * query.size,
+      skip: query.page * query.size,
       take: query.size,
     });
     const totalElements = await client.postRecord.count({ where });
@@ -91,7 +91,7 @@ export class PrismaPostRepository implements PostRepository {
     const records = await client.postRecord.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: (query.page - 1) * query.size,
+      skip: query.page * query.size,
       take: query.size,
     });
     const totalElements = await client.postRecord.count({ where });

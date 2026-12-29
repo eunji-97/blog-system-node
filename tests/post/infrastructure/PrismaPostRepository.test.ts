@@ -112,7 +112,7 @@ describe('PrismaPostRepository (unit)', () => {
     postRecord.count.mockResolvedValueOnce(11);
 
     const repository = new PrismaPostRepository(prisma);
-    const page = await repository.findPublicPage({ page: 2, size: 10 });
+    const page = await repository.findPublicPage({ page: 1, size: 10 });
 
     expect(postRecord.findMany).toHaveBeenCalledWith({
       where: { visibility: 'PUBLIC' },
@@ -143,7 +143,7 @@ describe('PrismaPostRepository (unit)', () => {
     postRecord.count.mockResolvedValueOnce(1);
 
     const repository = new PrismaPostRepository(prisma);
-    const allMine = await repository.findPageByAuthorId(5, { page: 1, size: 10 });
+    const allMine = await repository.findPageByAuthorId(5, { page: 0, size: 10 });
     expect(postRecord.findMany).toHaveBeenCalledWith({
       where: { authorId: 5 },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -157,7 +157,7 @@ describe('PrismaPostRepository (unit)', () => {
     postRecord.findMany.mockResolvedValueOnce([]);
     postRecord.count.mockResolvedValueOnce(0);
     const privateMine = await repository.findPageByAuthorId(5, {
-      page: 1,
+      page: 0,
       size: 5,
       visibility: PostVisibility.PRIVATE,
     });

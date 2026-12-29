@@ -3,6 +3,7 @@ import { CommentService } from '../application/CommentService.js';
 import { CommentContent } from '../domain/CommentContent.js';
 
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
+const NON_NEGATIVE_INTEGER_PATTERN = /^(0|[1-9]\d*)$/;
 
 const commentContentSchema = z
   .string({ error: '댓글 본문은 비어 있을 수 없습니다.' })
@@ -40,17 +41,17 @@ export type CommentIdParam = z.infer<typeof commentIdParamSchema>;
 
 export const listCommentsQuerySchema = z.object({
   page: z
-    .string({ error: '페이지 번호는 1 이상의 정수이어야 합니다.' })
-    .regex(POSITIVE_INTEGER_PATTERN, '페이지 번호는 1 이상의 정수이어야 합니다.')
+    .string({ error: '페이지 번호는 0 이상의 정수이어야 합니다.' })
+    .regex(NON_NEGATIVE_INTEGER_PATTERN, '페이지 번호는 0 이상의 정수이어야 합니다.')
     .transform((value) => Number(value))
     .refine((value) => Number.isSafeInteger(value), {
-      error: '페이지 번호는 1 이상의 정수이어야 합니다.',
+      error: '페이지 번호는 0 이상의 정수이어야 합니다.',
     })
     .optional()
     .transform((value) => value ?? CommentService.DEFAULT_PAGE),
   size: z
-    .string({ error: '페이지 크기는 1 이상 50 이하의 정수이어야 합니다.' })
-    .regex(POSITIVE_INTEGER_PATTERN, '페이지 크기는 1 이상 50 이하의 정수이어야 합니다.')
+    .string({ error: '페이지 크기는 1 이상 100 이하의 정수이어야 합니다.' })
+    .regex(POSITIVE_INTEGER_PATTERN, '페이지 크기는 1 이상 100 이하의 정수이어야 합니다.')
     .transform((value) => Number(value))
     .refine(
       (value) =>
@@ -58,7 +59,7 @@ export const listCommentsQuerySchema = z.object({
         value >= CommentService.MIN_SIZE &&
         value <= CommentService.MAX_SIZE,
       {
-        error: '페이지 크기는 1 이상 50 이하의 정수이어야 합니다.',
+        error: '페이지 크기는 1 이상 100 이하의 정수이어야 합니다.',
       },
     )
     .optional()
