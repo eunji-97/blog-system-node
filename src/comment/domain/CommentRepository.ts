@@ -13,7 +13,9 @@ export interface CommentRepositoryPage {
 export interface CommentRepository {
   save(comment: Comment): Promise<Comment>;
   findById(id: number): Promise<Comment | null>;
-  findPageByPostId(postId: number, query: CommentPageQuery): Promise<CommentRepositoryPage>;
+  findRootPageByPostId(postId: number, query: CommentPageQuery): Promise<CommentRepositoryPage>;
+  findRepliesByParentIds(parentIds: readonly number[]): Promise<readonly Comment[]>;
   deleteById(id: number): Promise<boolean>;
+  deleteAllByParentId(parentId: number): Promise<number>;
   deleteAllByPostId(postId: number): Promise<number>;
 }

@@ -37,12 +37,15 @@ model PostRecord {
 model CommentRecord {
   id        Int      @id @default(autoincrement())
   postId    Int      @map("post_id")
+  parentId  Int?     @map("parent_id")
   authorId  Int      @map("author_id")
   content   String   @db.VarChar(1000)
   createdAt DateTime @map("created_at")
   updatedAt DateTime @map("updated_at")
 
   @@index([postId, createdAt, id], map: "idx_comments_post_created_at_id")
+  @@index([postId, parentId, createdAt, id], map: "idx_comments_post_parent_created_at_id")
+  @@index([parentId, createdAt, id], map: "idx_comments_parent_created_at_id")
   @@index([authorId], map: "idx_comments_author_id")
   @@map("comments")
 }

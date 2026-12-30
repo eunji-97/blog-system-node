@@ -16,6 +16,7 @@ function toDomain(record: CommentRecord): Comment {
     CommentContent.create(record.content),
     record.createdAt,
     record.updatedAt,
+    record.parentId,
   );
 }
 
@@ -32,6 +33,7 @@ export class PrismaCommentRepository implements CommentRepository {
       const record = await client.commentRecord.create({
         data: {
           postId: comment.postId,
+          parentId: comment.parentId,
           authorId: comment.authorId,
           content: comment.content.value,
           createdAt: comment.createdAt,
@@ -58,22 +60,34 @@ export class PrismaCommentRepository implements CommentRepository {
     return record === null ? null : toDomain(record);
   }
 
-  public async findPageByPostId(
+  public async findRootPageByPostId(
     postId: number,
     query: CommentPageQuery,
   ): Promise<CommentRepositoryPage> {
     const client = resolvePrismaClient(this.prisma);
     const records = await client.commentRecord.findMany({
-      where: { postId },
+      where: { postId, parentId: null },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       skip: query.page * query.size,
       take: query.size,
     });
-    const totalElements = await client.commentRecord.count({ where: { postId } });
+    const totalElements = await client.commentRecord.count({ where: { postId, parentId: null } });
     return {
       items: records.map(toDomain),
       totalElements,
     };
+  }
+
+  public async findRepliesByParentIds(parentIds: readonly number[]): Promise<readonly Comment[]> {
+    if (parentIds.length === 0) {
+      return [];
+    }
+
+    const records = await resolvePrismaClient(this.prisma).commentRecord.findMany({
+      where: { parentId: { in: [...parentIds] } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return records.map(toDomain);
   }
 
   public async deleteById(id: number): Promise<boolean> {
@@ -81,6 +95,13 @@ export class PrismaCommentRepository implements CommentRepository {
       where: { id },
     });
     return result.count > 0;
+  }
+
+  public async deleteAllByParentId(parentId: number): Promise<number> {
+    const result = await resolvePrismaClient(this.prisma).commentRecord.deleteMany({
+      where: { parentId },
+    });
+    return result.count;
   }
 
   public async deleteAllByPostId(postId: number): Promise<number> {

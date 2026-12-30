@@ -90,7 +90,10 @@ export class CommentService {
     validatePagination(page, size);
     await this.requireReadablePost(postId, viewerMemberId);
 
-    const repositoryPage = await this.commentRepository.findPageByPostId(postId, { page, size });
+    const repositoryPage = await this.commentRepository.findRootPageByPostId(postId, {
+      page,
+      size,
+    });
     const totalPages = Math.ceil(repositoryPage.totalElements / size);
     const hasNext = page + 1 < totalPages;
     if (repositoryPage.items.length === 0) {

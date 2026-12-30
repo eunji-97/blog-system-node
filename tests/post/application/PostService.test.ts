@@ -559,10 +559,12 @@ describe('PostService', () => {
       expect(runInTransactionSpy).toHaveBeenCalledTimes(1);
       expect(publishSpy).toHaveBeenCalledWith({ postId: post1.id });
       expect(
-        (await commentRepository.findPageByPostId(post1.id, { page: 0, size: 10 })).totalElements,
+        (await commentRepository.findRootPageByPostId(post1.id, { page: 0, size: 10 }))
+          .totalElements,
       ).toBe(0);
       expect(
-        (await commentRepository.findPageByPostId(post2.id, { page: 0, size: 10 })).totalElements,
+        (await commentRepository.findRootPageByPostId(post2.id, { page: 0, size: 10 }))
+          .totalElements,
       ).toBe(1);
     });
   });

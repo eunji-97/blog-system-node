@@ -7,6 +7,7 @@ import { CommentErrorCode } from './CommentErrorCode.js';
 export interface CommentSerializedView {
   readonly id: number | null;
   readonly postId: number;
+  readonly parentId: number | null;
   readonly authorId: number;
   readonly content: string;
   readonly createdAt: string;
@@ -15,6 +16,15 @@ export interface CommentSerializedView {
 
 function validateCommentId(id: number): void {
   if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new CommentDomainException(CommentErrorCode.INVALID_COMMENT_ID);
+  }
+}
+
+function validateParentId(parentId: number | null, commentId: number | null): void {
+  if (parentId === null) {
+    return;
+  }
+  if (!Number.isSafeInteger(parentId) || parentId <= 0 || parentId === commentId) {
     throw new CommentDomainException(CommentErrorCode.INVALID_COMMENT_ID);
   }
 }
@@ -42,6 +52,7 @@ function validateTimestamps(createdAt: Date, updatedAt: Date): void {
 export class Comment {
   public readonly id: number | null;
   public readonly postId: number;
+  public readonly parentId: number | null;
   public readonly authorId: number;
   private _content: CommentContent;
   public readonly createdAt: Date;
@@ -50,6 +61,7 @@ export class Comment {
   private constructor(
     id: number | null,
     postId: number,
+    parentId: number | null,
     authorId: number,
     content: CommentContent,
     createdAt: Date,
@@ -57,6 +69,7 @@ export class Comment {
   ) {
     this.id = id;
     this.postId = postId;
+    this.parentId = parentId;
     this.authorId = authorId;
     this._content = content;
     this.createdAt = new Date(createdAt.getTime());
@@ -76,11 +89,13 @@ export class Comment {
     authorId: number,
     content: CommentContent,
     now: Date,
+    parentId: number | null = null,
   ): Comment {
     validatePostId(postId);
     validateAuthorId(authorId);
+    validateParentId(parentId, null);
     validateTimestamps(now, now);
-    return new Comment(null, postId, authorId, content, now, now);
+    return new Comment(null, postId, parentId, authorId, content, now, now);
   }
 
   public static reconstitute(
@@ -90,12 +105,14 @@ export class Comment {
     content: CommentContent,
     createdAt: Date,
     updatedAt: Date,
+    parentId: number | null = null,
   ): Comment {
     validateCommentId(id);
     validatePostId(postId);
     validateAuthorId(authorId);
+    validateParentId(parentId, id);
     validateTimestamps(createdAt, updatedAt);
-    return new Comment(id, postId, authorId, content, createdAt, updatedAt);
+    return new Comment(id, postId, parentId, authorId, content, createdAt, updatedAt);
   }
 
   public update(newContent: CommentContent, updatedAt: Date): void {
@@ -108,14 +125,31 @@ export class Comment {
     return this.authorId === actorMemberId;
   }
 
+  public isRoot(): boolean {
+    return this.parentId === null;
+  }
+
+  public isReply(): boolean {
+    return this.parentId !== null;
+  }
+
+  public canHaveReply(): boolean {
+    return this.isRoot();
+  }
+
+  public belongsToPost(postId: number): boolean {
+    return this.postId === postId;
+  }
+
   public toString(): string {
-    return `Comment(id=${String(this.id)}, postId=${String(this.postId)}, authorId=${String(this.authorId)}, createdAt=${this.createdAt.toISOString()}, updatedAt=${this._updatedAt.toISOString()})`;
+    return `Comment(id=${String(this.id)}, postId=${String(this.postId)}, parentId=${String(this.parentId)}, authorId=${String(this.authorId)}, createdAt=${this.createdAt.toISOString()}, updatedAt=${this._updatedAt.toISOString()})`;
   }
 
   public toJSON(): CommentSerializedView {
     return {
       id: this.id,
       postId: this.postId,
+      parentId: this.parentId,
       authorId: this.authorId,
       content: this._content.value,
       createdAt: this.createdAt.toISOString(),

@@ -13,7 +13,16 @@ function cloneComment(id: number, comment: Comment): Comment {
     comment.content,
     comment.createdAt,
     comment.updatedAt,
+    comment.parentId,
   );
+}
+
+function compareByCreatedAtAsc(first: Comment, second: Comment): number {
+  const timeDiff = first.createdAt.getTime() - second.createdAt.getTime();
+  if (timeDiff !== 0) {
+    return timeDiff;
+  }
+  return (first.id ?? 0) - (second.id ?? 0);
 }
 
 export class InMemoryCommentRepository implements CommentRepository {
@@ -35,16 +44,13 @@ export class InMemoryCommentRepository implements CommentRepository {
     return Promise.resolve(cloneComment(found.id, found));
   }
 
-  public findPageByPostId(postId: number, query: CommentPageQuery): Promise<CommentRepositoryPage> {
+  public findRootPageByPostId(
+    postId: number,
+    query: CommentPageQuery,
+  ): Promise<CommentRepositoryPage> {
     const filtered = Array.from(this.store.values())
-      .filter((comment) => comment.postId === postId)
-      .sort((first, second) => {
-        const timeDiff = first.createdAt.getTime() - second.createdAt.getTime();
-        if (timeDiff !== 0) {
-          return timeDiff;
-        }
-        return (first.id ?? 0) - (second.id ?? 0);
-      });
+      .filter((comment) => comment.postId === postId && comment.isRoot())
+      .sort(compareByCreatedAtAsc);
 
     const start = query.page * query.size;
     const items = filtered
@@ -57,8 +63,33 @@ export class InMemoryCommentRepository implements CommentRepository {
     });
   }
 
+  public findRepliesByParentIds(parentIds: readonly number[]): Promise<readonly Comment[]> {
+    if (parentIds.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    const parentIdSet = new Set(parentIds);
+    const replies = Array.from(this.store.values())
+      .filter((comment) => comment.parentId !== null && parentIdSet.has(comment.parentId))
+      .sort(compareByCreatedAtAsc)
+      .map((comment) => cloneComment(comment.id ?? 0, comment));
+
+    return Promise.resolve(replies);
+  }
+
   public deleteById(id: number): Promise<boolean> {
     return Promise.resolve(this.store.delete(id));
+  }
+
+  public deleteAllByParentId(parentId: number): Promise<number> {
+    let deletedCount = 0;
+    for (const [id, comment] of this.store.entries()) {
+      if (comment.parentId === parentId) {
+        this.store.delete(id);
+        deletedCount += 1;
+      }
+    }
+    return Promise.resolve(deletedCount);
   }
 
   public deleteAllByPostId(postId: number): Promise<number> {

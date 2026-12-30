@@ -89,39 +89,73 @@ describe('PrismaCommentRepository (MySQL integration)', () => {
     expect(await commentRepository.findById(saved.id)).toBeNull();
   });
 
-  it('게시글별 댓글을 작성순(createdAt ASC, id ASC) 페이징 조회하고 게시글 삭제 트랜잭션에서 소속 댓글을 연쇄 삭제한다 (R37, R39)', async () => {
+  it('최상위 댓글과 답글을 MySQL에 저장·조회·갱신·하위 답글 연쇄 삭제한다 (R35, R38, R52, R55, R57)', async () => {
     const t1 = new Date('2026-12-18T01:00:00.000Z');
     const t2 = new Date('2026-12-18T02:00:00.000Z');
+    const t3 = new Date('2026-12-18T03:00:00.000Z');
     const authorA = await createMember('a@example.com', '작성자에이');
     const authorB = await createMember('b@example.com', '작성자비');
     const post1Id = await createPost(authorA, '게시글1', t1);
     const post2Id = await createPost(authorA, '게시글2', t1);
 
-    const c1 = await commentRepository.save(
+    const root1 = await commentRepository.save(
       Comment.create(post1Id, authorA, CommentContent.create('첫째 댓글'), t1),
     );
-    const c2 = await commentRepository.save(
+    const root2 = await commentRepository.save(
       Comment.create(post1Id, authorB, CommentContent.create('둘째 댓글'), t1),
     );
-    const c3 = await commentRepository.save(
+    const root3 = await commentRepository.save(
       Comment.create(post1Id, authorA, CommentContent.create('셋째 댓글'), t2),
+    );
+    const reply1B = await commentRepository.save(
+      Comment.create(post1Id, authorB, CommentContent.create('첫째-답글2'), t3, root1.id),
+    );
+    const reply1A = await commentRepository.save(
+      Comment.create(post1Id, authorA, CommentContent.create('첫째-답글1'), t2, root1.id),
+    );
+    const reply2A = await commentRepository.save(
+      Comment.create(post1Id, authorA, CommentContent.create('둘째-답글1'), t2, root2.id),
     );
     const otherPostComment = await commentRepository.save(
       Comment.create(post2Id, authorB, CommentContent.create('다른 글 댓글'), t1),
     );
 
-    const page0 = await commentRepository.findPageByPostId(post1Id, { page: 0, size: 2 });
+    expect(root1.parentId).toBeNull();
+    expect(reply1A.parentId).toBe(root1.id);
+
+    // 답글 수정 시 parentId 불변 검증
+    reply1A.update(CommentContent.create('첫째-답글1 수정'), t3);
+    const updatedReply = await commentRepository.save(reply1A);
+    expect(updatedReply.content.value).toBe('첫째-답글1 수정');
+    expect(updatedReply.parentId).toBe(root1.id);
+
+    // 최상위 댓글 전용 0-based 페이징·집계 (답글 제외)
+    const page0 = await commentRepository.findRootPageByPostId(post1Id, { page: 0, size: 2 });
     expect(page0.totalElements).toBe(3);
-    expect(page0.items.map((item) => item.id)).toEqual([c1.id, c2.id]);
+    expect(page0.items.map((item) => item.id)).toEqual([root1.id, root2.id]);
 
-    const page1 = await commentRepository.findPageByPostId(post1Id, { page: 1, size: 2 });
-    expect(page1.items.map((item) => item.id)).toEqual([c3.id]);
+    const page1 = await commentRepository.findRootPageByPostId(post1Id, { page: 1, size: 2 });
+    expect(page1.totalElements).toBe(3);
+    expect(page1.items.map((item) => item.id)).toEqual([root3.id]);
 
-    // 무-FK 환경에서 PostService.delete() 트랜잭션 + CommentDeletionEventListener로 연쇄 삭제 검증
+    // 부모 식별자 목록 기준 답글 일괄 조회 (createdAt ASC, id ASC)
+    expect(await commentRepository.findRepliesByParentIds([])).toEqual([]);
+    const replies = await commentRepository.findRepliesByParentIds([root1.id ?? 0, root2.id ?? 0]);
+    expect(replies.map((item) => item.id)).toEqual([reply1A.id, reply2A.id, reply1B.id]);
+
+    // 부모별 하위 답글 삭제 후 root1 삭제 (root2와 reply2A는 보존)
+    expect(await commentRepository.deleteAllByParentId(root1.id ?? 0)).toBe(2);
+    expect(await commentRepository.deleteById(root1.id ?? 0)).toBe(true);
+    expect(await commentRepository.findRepliesByParentIds([root1.id ?? 0])).toEqual([]);
+    expect(
+      (await commentRepository.findRepliesByParentIds([root2.id ?? 0])).map((r) => r.id),
+    ).toEqual([reply2A.id]);
+
+    // 무-FK 환경에서 PostService.delete() 트랜잭션 + CommentDeletionEventListener로 최상위+답글 일괄 연쇄 삭제 검증
     const postService = new PostService(
       postRepository,
       memberRepository,
-      () => t2,
+      () => t3,
       new PrismaTransactionManager(prisma),
       new CommentDeletionEventListener(commentRepository),
     );
@@ -129,8 +163,9 @@ describe('PrismaCommentRepository (MySQL integration)', () => {
 
     expect(await postRepository.findById(post1Id)).toBeNull();
     expect(
-      (await commentRepository.findPageByPostId(post1Id, { page: 0, size: 10 })).totalElements,
+      (await commentRepository.findRootPageByPostId(post1Id, { page: 0, size: 10 })).totalElements,
     ).toBe(0);
+    expect(await commentRepository.findRepliesByParentIds([root2.id ?? 0])).toEqual([]);
     expect(otherPostComment.id).not.toBeNull();
     if (otherPostComment.id !== null) {
       expect(await commentRepository.findById(otherPostComment.id)).not.toBeNull();

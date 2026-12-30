@@ -16,7 +16,11 @@ describe('CommentDeletionEventListener', () => {
 
     await listener.publish({ postId: 10 });
 
-    expect((await repository.findPageByPostId(10, { page: 1, size: 10 })).totalElements).toBe(0);
-    expect((await repository.findPageByPostId(20, { page: 1, size: 10 })).totalElements).toBe(1);
+    expect((await repository.findRootPageByPostId(10, { page: 0, size: 10 })).totalElements).toBe(
+      0,
+    );
+    expect((await repository.findRootPageByPostId(20, { page: 0, size: 10 })).totalElements).toBe(
+      1,
+    );
   });
 });
